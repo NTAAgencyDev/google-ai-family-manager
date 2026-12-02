@@ -400,7 +400,11 @@ const Orders = {
             <option value="">— Chưa gán —</option>
             ${accountOptions.map(a => {
               const slots = DataManager.getAccountSlotCount(a._id);
-              return `<option value="${a._id}" data-plan="${a.planId || ''}" ${order.accId === a._id ? 'selected' : ''}>#${a.accNumber} - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)</option>`;
+              const isLostPro = a.status === 'lost_pro';
+              const isCurrent = order.accId === a._id;
+              const disabledAttr = isLostPro && !isCurrent ? 'disabled' : '';
+              const statusTag = isLostPro ? ' [MẤT PRO]' : '';
+              return `<option value="${a._id}" data-plan="${a.planId || ''}" ${isCurrent ? 'selected' : ''} ${disabledAttr}>#${a.accNumber} - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)${statusTag}</option>`;
             }).join('')}
           </select>
         </div>
@@ -1161,11 +1165,15 @@ const Orders = {
     // Set accNumber for display
     if (data.accId) {
       const acc = DataManager.getAccounts().find(a => a._id === data.accId);
+      const isReassign = this.editingId && DataManager.getOrders().find(o => o._id === this.editingId)?.accId === data.accId;
+      if (acc && acc.status === 'lost_pro' && !isReassign) {
+        Utils.showToast('Tài khoản Quản lý này đã mất gói Pro, không thể gán đơn mới!', 'error');
+        return;
+      }
       data.accNumber = acc ? String(acc.accNumber) : '';
 
       // Check slot limit
       const currentSlots = DataManager.getAccountSlotCount(data.accId);
-      const isReassign = this.editingId && DataManager.getOrders().find(o => o._id === this.editingId)?.accId === data.accId;
       if (!isReassign && currentSlots >= 5) {
         Utils.showToast('Tài khoản Quản lý này đã đầy (5/5 slot)', 'error');
         return;

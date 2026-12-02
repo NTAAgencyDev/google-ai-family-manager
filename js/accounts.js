@@ -13,10 +13,12 @@ const Accounts = {
       <div class="toolbar">
         <div class="toolbar-left">
           <input type="text" class="form-control search-input" placeholder="🔍 Tìm theo email TK Quản lý..." id="acc-search">
-          <select class="form-control" id="filter-slot" style="min-width:140px">
+          <select class="form-control" id="filter-slot" style="min-width:160px">
             <option value="">Tất cả trạng thái</option>
+            <option value="active">🟢 Đang có Pro</option>
             <option value="available">Còn slot trống</option>
             <option value="full">Đã full (5/5)</option>
+            <option value="lost_pro">🔴 Đã mất Pro</option>
           </select>
         </div>
         <div class="toolbar-right">
@@ -45,13 +47,22 @@ const Accounts = {
       accounts = accounts.filter(a => (a.email || '').toLowerCase().includes(search));
     }
 
-    if (slotFilter === 'available') {
-      accounts = accounts.filter(a => DataManager.getAccountSlotCount(a._id) < 5);
+    if (slotFilter === 'active') {
+      accounts = accounts.filter(a => a.status !== 'lost_pro');
+    } else if (slotFilter === 'available') {
+      accounts = accounts.filter(a => a.status !== 'lost_pro' && DataManager.getAccountSlotCount(a._id) < 5);
     } else if (slotFilter === 'full') {
-      accounts = accounts.filter(a => DataManager.getAccountSlotCount(a._id) >= 5);
+      accounts = accounts.filter(a => a.status !== 'lost_pro' && DataManager.getAccountSlotCount(a._id) >= 5);
+    } else if (slotFilter === 'lost_pro') {
+      accounts = accounts.filter(a => a.status === 'lost_pro');
     }
 
-    return accounts.sort((a, b) => (a.accNumber || 0) - (b.accNumber || 0));
+    return accounts.sort((a, b) => {
+      const lostA = a.status === 'lost_pro' ? 1 : 0;
+      const lostB = b.status === 'lost_pro' ? 1 : 0;
+      if (lostA !== lostB) return lostA - lostB;
+      return (a.accNumber || 0) - (b.accNumber || 0);
+    });
   },
 
   _renderContent() {
@@ -88,22 +99,35 @@ const Accounts = {
           const slotCount = members.length;
           const slotPct = (slotCount / 5) * 100;
           const isFull = slotCount >= 5;
+          const isLostPro = a.status === 'lost_pro';
 
           return `
-            <div class="account-card">
+            <div class="account-card" style="${isLostPro ? 'border: 1px solid rgba(239,68,68,0.45); background: rgba(239,68,68,0.03); opacity: 0.88;' : ''}">
               <div class="account-card-header">
                 <div class="acc-number">
-                  <div class="acc-badge" style="${isFull ? 'background: linear-gradient(135deg, #ef4444, #f97316)' : ''}">${a.accNumber}</div>
+                  <div class="acc-badge" style="${isLostPro ? 'background: linear-gradient(135deg, #64748b, #475569)' : isFull ? 'background: linear-gradient(135deg, #ef4444, #f97316)' : ''}">${a.accNumber}</div>
                   <div class="acc-info">
                     <div class="acc-email">${Utils.escapeHtml(a.email)}</div>
-                    <div class="acc-plan">${Utils.escapeHtml(a.planId || 'Dùng chung mọi gói')}</div>
+                    <div class="acc-plan" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span>${Utils.escapeHtml(a.planId || 'Dùng chung mọi gói')}</span>
+                      ${isLostPro ? '<span class="badge badge-danger" style="font-size:10px;padding:1px 6px;">🔴 Mất gói Pro</span>' : ''}
+                    </div>
                   </div>
                 </div>
                 <div class="acc-actions">
+                  <button class="btn-icon" title="${isLostPro ? 'Khôi phục Pro' : 'Báo mất gói Pro'}" onclick="Accounts.toggleProStatus('${a._id}')">${isLostPro ? '🔄' : '⚠️'}</button>
                   <button class="btn-icon" title="Sửa" onclick="Accounts.openModal('${a._id}')">✏️</button>
                   <button class="btn-icon danger" title="Xoá" onclick="Accounts.deleteAccount('${a._id}')">🗑️</button>
                 </div>
               </div>
+
+              ${isLostPro && slotCount > 0 ? `
+                <div style="margin-bottom:10px;">
+                  <button class="btn btn-secondary" style="width:100%;padding:6px 10px;font-size:12px;border-color:rgba(239,68,68,0.35);color:#ef4444;" onclick="Accounts.openTransferModal('${a._id}')">
+                    🔄 Chuyển ${slotCount} khách sang Acc khác (Bảo hành)
+                  </button>
+                </div>
+              ` : ''}
 
               <!-- Slot Progress -->
               <div class="slot-bar">
@@ -152,20 +176,23 @@ const Accounts = {
                 <tr>
                   <th>Acc</th>
                   <th>Email</th>
+                  <th>Trạng thái</th>
                   <th>Slot</th>
                   <th>Gói</th>
                   <th>Ghi chú</th>
-                  <th style="width:90px">Thao tác</th>
+                  <th style="width:120px">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 ${accounts.length > 0 ? accounts.map(a => {
                   const slotCount = DataManager.getAccountSlotCount(a._id);
                   const isFull = slotCount >= 5;
+                  const isLostPro = a.status === 'lost_pro';
                   return `
-                    <tr>
+                    <tr style="${isLostPro ? 'opacity:0.75;' : ''}">
                       <td><strong>#${a.accNumber}</strong></td>
                       <td>${Utils.escapeHtml(a.email)}</td>
+                      <td>${isLostPro ? '<span class="badge badge-danger">🔴 Mất Pro</span>' : '<span class="badge badge-success">🟢 Có Pro</span>'}</td>
                       <td>
                         <div class="slot-bar">
                           <div class="slot-progress" style="min-width:60px">
@@ -178,6 +205,8 @@ const Accounts = {
                       <td class="truncate">${Utils.escapeHtml(a.note || '')}</td>
                       <td>
                         <div style="display:flex;gap:2px">
+                          <button class="btn-icon" title="${isLostPro ? 'Khôi phục Pro' : 'Báo mất Pro'}" onclick="Accounts.toggleProStatus('${a._id}')">${isLostPro ? '🔄' : '⚠️'}</button>
+                          ${isLostPro && slotCount > 0 ? `<button class="btn-icon" title="Chuyển khách sang Acc khác" onclick="Accounts.openTransferModal('${a._id}')">➡️</button>` : ''}
                           <button class="btn-icon" title="Sửa" onclick="Accounts.openModal('${a._id}')">✏️</button>
                           <button class="btn-icon danger" title="Xoá" onclick="Accounts.deleteAccount('${a._id}')">🗑️</button>
                         </div>
@@ -185,7 +214,7 @@ const Accounts = {
                     </tr>
                   `;
                 }).join('') : `
-                  <tr><td colspan="6" class="text-center text-muted" style="padding:50px">Chưa có Tài khoản Quản lý nào</td></tr>
+                  <tr><td colspan="7" class="text-center text-muted" style="padding:50px">Chưa có Tài khoản Quản lý nào</td></tr>
                 `}
               </tbody>
             </table>
@@ -229,6 +258,7 @@ const Accounts = {
       accNumber: '',
       email: '',
       planId: '',
+      status: 'active',
       note: '',
     };
 
@@ -239,6 +269,8 @@ const Accounts = {
 
     const products = DataManager.getProducts();
     const modal = document.getElementById('account-modal');
+    const footer = modal.querySelector('.modal-footer');
+    if (footer) footer.style.display = '';
     const title = document.getElementById('account-modal-title');
     title.textContent = id ? 'Sửa TK Quản lý' : 'Thêm TK Quản lý mới';
 
@@ -254,13 +286,23 @@ const Accounts = {
           <input type="email" class="form-control" id="f-acc-email" value="${Utils.escapeHtml(account.email)}" placeholder="email@gmail.com" required>
         </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Gói dịch vụ (Tuỳ chọn)</label>
-        <select class="form-control" id="f-acc-plan">
-          <option value="">— Dùng chung mọi gói —</option>
-          ${products.map(p => { const label = Utils.getProductLabel(p); return `<option value="${label}" ${account.planId === label || account.planId === p.name ? 'selected' : ''}>${label} — ${Utils.formatCurrency(p.price)}</option>`; }).join('')}
-        </select>
-        <div class="form-hint">Để trống nếu TK Quản lý này dùng chung cho tất cả các gói dịch vụ</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Gói dịch vụ (Tuỳ chọn)</label>
+          <select class="form-control" id="f-acc-plan">
+            <option value="">— Dùng chung mọi gói —</option>
+            ${products.map(p => { const label = Utils.getProductLabel(p); return `<option value="${label}" ${account.planId === label || account.planId === p.name ? 'selected' : ''}>${label} — ${Utils.formatCurrency(p.price)}</option>`; }).join('')}
+          </select>
+          <div class="form-hint">Để trống nếu dùng chung cho tất cả các gói</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Trạng thái gói Pro</label>
+          <select class="form-control" id="f-acc-status">
+            <option value="active" ${account.status !== 'lost_pro' ? 'selected' : ''}>🟢 Đang có Pro</option>
+            <option value="lost_pro" ${account.status === 'lost_pro' ? 'selected' : ''}>🔴 Đã mất gói Pro</option>
+          </select>
+          <div class="form-hint">Acc mất Pro sẽ không thể chọn khi lên đơn mới</div>
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Ghi chú</label>
@@ -272,7 +314,10 @@ const Accounts = {
   },
 
   closeModal() {
-    document.getElementById('account-modal').classList.remove('active');
+    const modal = document.getElementById('account-modal');
+    modal.classList.remove('active');
+    const footer = modal.querySelector('.modal-footer');
+    if (footer) footer.style.display = '';
     this.editingId = null;
   },
 
@@ -280,6 +325,7 @@ const Accounts = {
     const data = {
       email: document.getElementById('f-acc-email').value.trim(),
       planId: document.getElementById('f-acc-plan').value,
+      status: document.getElementById('f-acc-status')?.value || 'active',
       note: document.getElementById('f-acc-note').value.trim(),
     };
 
@@ -325,6 +371,104 @@ const Accounts = {
 
     DataManager.updateOrder(orderId, { accId: '', accNumber: '' });
     Utils.showToast('Đã gỡ thành viên', 'success');
+    this._renderContent();
+    App.updateBadges();
+  },
+
+  async toggleProStatus(id) {
+    const acc = DataManager.getAccounts().find(a => a._id === id);
+    if (!acc) return;
+    const isLost = acc.status === 'lost_pro';
+    const nextStatus = isLost ? 'active' : 'lost_pro';
+    const msg = isLost
+      ? `Khôi phục trạng thái "Đang có Pro" cho Acc #${acc.accNumber} (${acc.email})?`
+      : `Đánh dấu Acc #${acc.accNumber} (${acc.email}) đã MẤT GÓI PRO? (Acc này sẽ bị khoá khỏi danh sách chọn khi thêm đơn hàng mới)`;
+
+    const confirmed = await Utils.confirm(msg);
+    if (!confirmed) return;
+
+    DataManager.updateAccount(id, { status: nextStatus });
+    Utils.showToast(isLost ? `Đã khôi phục Pro cho Acc #${acc.accNumber}` : `Đã đánh dấu Acc #${acc.accNumber} mất gói Pro`, isLost ? 'success' : 'warning');
+    this._renderContent();
+    App.updateBadges();
+  },
+
+  openTransferModal(sourceId) {
+    const accounts = DataManager.getAccounts();
+    const sourceAcc = accounts.find(a => a._id === sourceId);
+    if (!sourceAcc) return;
+
+    const members = DataManager.getOrdersByAccount(sourceId);
+    if (members.length === 0) {
+      Utils.showToast('Acc này không có thành viên nào để chuyển', 'info');
+      return;
+    }
+
+    const targets = accounts.filter(a => {
+      if (a._id === sourceId || a.status === 'lost_pro') return false;
+      const free = 5 - DataManager.getAccountSlotCount(a._id);
+      return free >= members.length;
+    });
+
+    const modal = document.getElementById('account-modal');
+    const title = document.getElementById('account-modal-title');
+    const footer = modal.querySelector('.modal-footer');
+    if (footer) footer.style.display = 'none';
+    title.textContent = `🔄 Chuyển ${members.length} khách từ Acc #${sourceAcc.accNumber}`;
+
+    document.getElementById('account-form').innerHTML = `
+      <div style="padding:12px;background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);border-radius:var(--radius-md);margin-bottom:16px;font-size:13px;">
+        <strong>Nguồn (Mất Pro):</strong> #${sourceAcc.accNumber} — ${Utils.escapeHtml(sourceAcc.email)} (${members.length} khách)
+      </div>
+      <div class="form-group">
+        <label class="form-label required">Chọn Tài khoản Quản lý đích (còn đủ ≥ ${members.length} slot trống)</label>
+        <select class="form-control" id="transfer-target-acc">
+          <option value="">— Chọn Acc đích —</option>
+          ${targets.map(a => {
+            const used = DataManager.getAccountSlotCount(a._id);
+            return `<option value="${a._id}">#${a.accNumber} - ${Utils.escapeHtml(a.email)} (còn ${5 - used} slot trống)</option>`;
+          }).join('')}
+        </select>
+        ${targets.length === 0 ? `<div class="form-hint" style="color:var(--danger);">⚠️ Hiện không có Acc nào còn đủ ${members.length} slot trống. Hãy tạo thêm Acc mới hoặc gỡ bớt khách hết hạn!</div>` : ''}
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+        <button type="button" class="btn btn-secondary" onclick="Accounts.closeModal()">Huỷ</button>
+        <button type="button" class="btn btn-primary" onclick="Accounts.executeTransfer('${sourceId}')" ${targets.length === 0 ? 'disabled' : ''}>🔄 Chuyển tất cả sang Acc mới</button>
+      </div>
+    `;
+
+    modal.classList.add('active');
+  },
+
+  executeTransfer(sourceId) {
+    const targetId = document.getElementById('transfer-target-acc')?.value;
+    if (!targetId) {
+      Utils.showToast('Vui lòng chọn Tài khoản Quản lý đích', 'warning');
+      return;
+    }
+
+    const targetAcc = DataManager.getAccounts().find(a => a._id === targetId);
+    if (!targetAcc) return;
+
+    const orders = DataManager.getOrders();
+    let movedCount = 0;
+    orders.forEach(o => {
+      if (String(o.accId) === String(sourceId)) {
+        o.accId = targetId;
+        o.accNumber = String(targetAcc.accNumber);
+        movedCount++;
+      }
+    });
+
+    if (movedCount > 0) {
+      DataManager.saveOrders(orders);
+      if (SheetsAPI.isConnected()) {
+        SheetsAPI.queueSync(() => SheetsAPI.syncSheet('Đơn hàng', orders));
+      }
+      Utils.showToast(`Đã chuyển ${movedCount} khách sang Acc #${targetAcc.accNumber}`, 'success');
+    }
+
+    this.closeModal();
     this._renderContent();
     App.updateBadges();
   },

@@ -230,7 +230,7 @@ Trân trọng.`;
 
   getAvailableAccounts() {
     const accounts = this.getAccounts();
-    return accounts.filter(a => this.getAccountSlotCount(a._id) < 5);
+    return accounts.filter(a => a.status !== 'lost_pro' && this.getAccountSlotCount(a._id) < 5);
   },
 
   // Derive account info from its assigned orders
@@ -359,11 +359,13 @@ Trân trọng.`;
     const totalRevenue = Math.max(0, grossRevenue - totalRefunded);
 
     const totalOrders = orders.length;
-    const totalAccounts = accounts.length;
+    const activeAccounts = accounts.filter(a => a.status !== 'lost_pro');
+    const lostProAccounts = accounts.length - activeAccounts.length;
+    const totalAccounts = activeAccounts.length;
     const totalSlots = totalAccounts * 5;
-    const usedSlots = orders.filter(o => o.accId).length;
-    const freeSlots = totalSlots - usedSlots;
-    const fullAccounts = accounts.filter(a => this.getAccountSlotCount(a._id) >= 5).length;
+    const usedSlots = activeAccounts.reduce((sum, a) => sum + this.getAccountSlotCount(a._id), 0);
+    const freeSlots = Math.max(0, totalSlots - usedSlots);
+    const fullAccounts = activeAccounts.filter(a => this.getAccountSlotCount(a._id) >= 5).length;
 
     // Revenue by month (last 6 months)
     const monthlyRevenue = {};
@@ -448,6 +450,7 @@ Trân trọng.`;
       expiredCount,
       totalOrders,
       totalAccounts,
+      lostProAccounts,
       totalSlots,
       usedSlots,
       freeSlots,

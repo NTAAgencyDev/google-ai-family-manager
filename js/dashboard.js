@@ -61,7 +61,7 @@ const Dashboard = {
             <div>
               <div class="stat-label">Slot & TK Quản lý</div>
               <div class="stat-value">${stats.usedSlots}/${stats.totalSlots}</div>
-              <div class="stat-change ${stats.freeSlots > 0 ? 'positive' : 'negative'}">${stats.freeSlots > 0 ? '🟢' : '🔴'} ${stats.freeSlots} trống • ${stats.totalAccounts} Acc (${stats.fullAccounts} full)</div>
+              <div class="stat-change ${stats.freeSlots > 0 ? 'positive' : 'negative'}">${stats.freeSlots > 0 ? '🟢' : '🔴'} ${stats.freeSlots} trống • ${stats.totalAccounts} Acc (${stats.fullAccounts} full)${stats.lostProAccounts > 0 ? ` • ⚠️ ${stats.lostProAccounts} mất Pro` : ''}</div>
             </div>
             <div class="stat-icon orange">👤</div>
           </div>
@@ -281,11 +281,13 @@ const Dashboard = {
     // 3. Account Slots Bar Chart
     const accCtx = document.getElementById('account-chart');
     if (accCtx && typeof Chart !== 'undefined') {
-      // Get all accounts and their slot status
-      const accounts = DataManager.getAccounts().map(a => ({
-        ...a,
-        used: DataManager.getAccountSlotCount(a._id)
-      }));
+      // Get active accounts (exclude lost_pro) and their slot status
+      const accounts = DataManager.getAccounts()
+        .filter(a => a.status !== 'lost_pro')
+        .map(a => ({
+          ...a,
+          used: DataManager.getAccountSlotCount(a._id)
+        }));
       
       // Sort by used slots (descending)
       accounts.sort((a, b) => b.used - a.used);
