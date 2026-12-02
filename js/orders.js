@@ -438,44 +438,44 @@ const Orders = {
 
       ${!id ? `
       <div id="bulk-order-fields" style="display:none;">
-        <div style="padding:12px 14px;background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.18);border-radius:var(--radius-md);margin-bottom:16px;">
-          <div style="font-size:12px;font-weight:700;color:var(--accent-primary);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;">⚙️ Thông tin chung cho tất cả đơn</div>
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">Ngày đặt hàng</label>
+        <div style="padding:12px 14px;background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.18);border-radius:var(--radius-md);margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+            <div style="font-size:12px;font-weight:700;color:var(--accent-primary);text-transform:uppercase;letter-spacing:0.5px;">⚙️ Giá trị mặc định (áp dụng khi thêm dòng mới)</div>
+            <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="Orders.applyDefaultsToAllRows()">⚡ Áp dụng xuống tất cả dòng</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Ngày đặt mặc định</label>
               <input type="date" class="form-control" id="b-date" value="${order.orderDate}">
             </div>
-            <div class="form-group">
-              <label class="form-label">Trạng thái thanh toán</label>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Trạng thái mặc định</label>
               <select class="form-control" id="b-status">
                 <option value="Đã thanh toán" selected>✅ Đã thanh toán</option>
                 <option value="Chưa thanh toán">⏳ Chưa thanh toán</option>
               </select>
             </div>
-          </div>
-          <div class="form-row" style="margin-bottom:0;">
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label">Nền tảng bán hàng</label>
+              <label class="form-label">Nền tảng mặc định</label>
               <select class="form-control" id="b-platform">
                 ${platforms.map(p => `<option value="${p}">${p}</option>`).join('')}
               </select>
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label">Gán vào Tài khoản Quản lý</label>
-              <select class="form-control" id="b-acc" onchange="Orders.updateBulkSlotInfo()">
+              <label class="form-label">TK Quản lý mặc định</label>
+              <select class="form-control" id="b-acc">
                 <option value="">— Chưa gán —</option>
                 ${sortedAvailableAccounts.map(a => {
                   const slots = DataManager.getAccountSlotCount(a._id);
-                  return `<option value="${a._id}" data-plan="${a.planId || ''}" data-slots="${slots}">#${a.accNumber} - ${a.email} [${a.planId || 'Dùng chung'}] (còn ${5 - slots} slot)</option>`;
+                  return `<option value="${a._id}" data-plan="${a.planId || ''}" data-slots="${slots}">#${a.accNumber} - ${a.email} [${a.planId || 'Dùng chung'}] (còn ${5 - slots})</option>`;
                 }).join('')}
               </select>
-              <div id="b-slot-info" class="form-hint" style="margin-top:4px;"></div>
             </div>
           </div>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
-          <label class="form-label" style="margin:0;">📋 Danh sách đơn hàng (mỗi dòng có thể chọn gói khác nhau)</label>
+          <label class="form-label" style="margin:0;">📋 Danh sách đơn hàng (tuỳ chỉnh độc lập từng dòng)</label>
           <div style="display:flex;gap:8px;">
             <button type="button" class="btn btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="Orders.togglePasteBox()">📋 Dán nhanh nhiều Email</button>
             <button type="button" class="btn btn-primary" style="padding:5px 10px;font-size:12px;" onclick="Orders.addBulkRow()">+ Thêm dòng</button>
@@ -490,23 +490,28 @@ const Orders = {
           </div>
         </div>
 
-        <div class="table-container" style="max-height:260px;overflow-y:auto;border:1px solid var(--border-color);border-radius:var(--radius-md);">
-          <table style="margin:0;min-width:680px;">
+        <div class="table-container" style="max-height:300px;overflow:auto;border:1px solid var(--border-color);border-radius:var(--radius-md);">
+          <table style="margin:0;min-width:1040px;">
             <thead>
               <tr>
-                <th style="width:32px;text-align:center;">#</th>
-                <th style="width:120px;">Mã ĐH</th>
+                <th style="width:30px;text-align:center;">#</th>
+                <th style="width:95px;">Mã ĐH</th>
                 <th style="min-width:170px;">Email khách hàng *</th>
-                <th style="min-width:160px;">Gói dịch vụ</th>
-                <th style="width:105px;">Giá (VNĐ)</th>
-                <th style="width:115px;">Ghi chú</th>
-                <th style="width:34px;"></th>
+                <th style="min-width:150px;">Gói dịch vụ</th>
+                <th style="width:95px;">Giá (VNĐ)</th>
+                <th style="width:120px;">Trạng thái</th>
+                <th style="width:125px;">Ngày đặt</th>
+                <th style="width:110px;">Nền tảng</th>
+                <th style="min-width:165px;">TK Quản lý</th>
+                <th style="width:110px;">Ghi chú</th>
+                <th style="width:64px;text-align:center;"></th>
               </tr>
             </thead>
             <tbody id="b-rows-tbody"></tbody>
           </table>
         </div>
-        <div id="b-email-warnings" style="display:none;margin-top:10px;padding:8px 12px;border-radius:var(--radius-sm);background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);color:#d97706;font-size:12px;line-height:1.5;"></div>
+        <div id="b-slot-info" class="form-hint" style="margin-top:8px;font-weight:500;"></div>
+        <div id="b-email-warnings" style="display:none;margin-top:8px;padding:8px 12px;border-radius:var(--radius-sm);background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);color:#d97706;font-size:12px;line-height:1.5;"></div>
       </div>
       ` : ''}
     `;
@@ -604,31 +609,15 @@ const Orders = {
     }
 
     if (!id) {
-      const bAcc = document.getElementById('b-acc');
-      if (bAcc) {
-        bAcc.addEventListener('change', function () {
-          const selected = this.options[this.selectedIndex];
-          const plan = selected ? selected.getAttribute('data-plan') : '';
-          const rowSelects = document.querySelectorAll('.b-row-product');
-          if (plan) {
-            rowSelects.forEach(sel => {
-              sel.value = plan;
-              sel.disabled = true;
-              Orders.onBulkRowProductChange(sel);
-            });
-          } else {
-            rowSelects.forEach(sel => { sel.disabled = false; });
-          }
-          Orders.updateBulkSlotInfo();
-        });
-      }
-
       this.addBulkRow();
       this.addBulkRow();
     }
 
     const modalDialog = modal.querySelector('.modal');
-    if (modalDialog) modalDialog.style.maxWidth = '';
+    if (modalDialog) {
+      modalDialog.style.maxWidth = '';
+      modalDialog.style.width = '';
+    }
     modal.classList.add('active');
   },
 
@@ -644,14 +633,20 @@ const Orders = {
     if (mode === 'bulk') {
       singleFields.style.display = 'none';
       bulkFields.style.display = 'block';
-      if (modalDialog) modalDialog.style.maxWidth = '880px';
+      if (modalDialog) {
+        modalDialog.style.maxWidth = '1140px';
+        modalDialog.style.width = '96vw';
+      }
       if (tabSingle) { tabSingle.className = 'btn btn-secondary'; tabSingle.style.background = 'transparent'; tabSingle.style.borderColor = 'transparent'; }
       if (tabBulk) { tabBulk.className = 'btn btn-primary'; tabBulk.style.background = ''; tabBulk.style.borderColor = ''; }
       this.updateBulkSlotInfo();
     } else {
       singleFields.style.display = 'block';
       bulkFields.style.display = 'none';
-      if (modalDialog) modalDialog.style.maxWidth = '';
+      if (modalDialog) {
+        modalDialog.style.maxWidth = '';
+        modalDialog.style.width = '';
+      }
       if (tabSingle) { tabSingle.className = 'btn btn-primary'; tabSingle.style.background = ''; tabSingle.style.borderColor = ''; }
       if (tabBulk) { tabBulk.className = 'btn btn-secondary'; tabBulk.style.background = 'transparent'; tabBulk.style.borderColor = 'transparent'; }
       const saveBtn = document.getElementById('order-save-btn');
@@ -659,37 +654,130 @@ const Orders = {
     }
   },
 
-  addBulkRow(email = '', madon = '', note = '') {
+  addBulkRow(emailOrDefaults = '', madon = '', note = '') {
     const tbody = document.getElementById('b-rows-tbody');
     if (!tbody) return;
-    const products = DataManager.getProducts();
-    const defaultProduct = Utils.getProductLabel(products[0]);
-    const defaultPrice = products[0] ? products[0].price : 0;
 
-    const accEl = document.getElementById('b-acc');
-    const selectedAccOpt = accEl ? accEl.options[accEl.selectedIndex] : null;
-    const lockedPlan = selectedAccOpt ? selectedAccOpt.getAttribute('data-plan') : '';
+    const opts = typeof emailOrDefaults === 'object' && emailOrDefaults !== null
+      ? emailOrDefaults
+      : { email: emailOrDefaults, madon, note };
+
+    const products = DataManager.getProducts();
+    const platforms = DataManager.getPlatforms();
+    const sortedAccounts = this._getSortedAccounts(DataManager.getAvailableAccounts());
+
+    const defaultDate = opts.orderDate !== undefined ? opts.orderDate : (document.getElementById('b-date')?.value || new Date().toISOString().slice(0, 10));
+    const defaultStatus = opts.status !== undefined ? opts.status : (document.getElementById('b-status')?.value || 'Đã thanh toán');
+    const defaultPlatform = opts.platform !== undefined ? opts.platform : (document.getElementById('b-platform')?.value || platforms[0] || '');
+    const defaultAccId = opts.accId !== undefined ? opts.accId : (document.getElementById('b-acc')?.value || '');
+
+    const selectedAcc = sortedAccounts.find(a => a._id === defaultAccId);
+    const lockedPlan = selectedAcc && selectedAcc.planId ? selectedAcc.planId : '';
+    const defaultProduct = lockedPlan || opts.product || Utils.getProductLabel(products[0]);
+    const matchedProd = Utils.findProductByLabel(products, defaultProduct) || products[0];
+    const defaultPrice = opts.price !== undefined ? opts.price : (matchedProd ? matchedProd.price : 0);
 
     const idx = tbody.children.length + 1;
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td class="b-row-idx" style="text-align:center;font-size:12px;color:var(--text-muted);">${idx}</td>
-      <td><input type="text" class="form-control b-madon" value="${Utils.escapeHtml(madon)}" placeholder="Tự tạo" style="padding:5px 8px;font-size:12px;"></td>
-      <td><input type="email" class="form-control b-email" value="${Utils.escapeHtml(email)}" placeholder="email@gmail.com" oninput="Orders.updateBulkSlotInfo()" onkeydown="if(event.key==='Enter'){event.preventDefault();Orders.addBulkRow();}" style="padding:5px 8px;font-size:12px;"></td>
+      <td><input type="text" class="form-control b-madon" value="${Utils.escapeHtml(opts.madon || '')}" placeholder="Tự tạo" style="padding:5px 7px;font-size:12px;"></td>
+      <td><input type="email" class="form-control b-email" value="${Utils.escapeHtml(opts.email || '')}" placeholder="email@gmail.com" oninput="Orders.updateBulkSlotInfo()" onkeydown="if(event.key==='Enter'){event.preventDefault();Orders.addBulkRow();}" style="padding:5px 7px;font-size:12px;"></td>
       <td>
-        <select class="form-control b-row-product" onchange="Orders.onBulkRowProductChange(this)" ${lockedPlan ? 'disabled' : ''} style="padding:5px 8px;font-size:12px;">
+        <select class="form-control b-row-product" onchange="Orders.onBulkRowProductChange(this)" ${lockedPlan ? 'disabled' : ''} style="padding:5px 7px;font-size:12px;">
           ${products.map(p => {
             const label = Utils.getProductLabel(p);
-            const isSel = (lockedPlan || defaultProduct) === label;
-            return `<option value="${label}" data-price="${p.price}" ${isSel ? 'selected' : ''}>${label}</option>`;
+            return `<option value="${label}" data-price="${p.price}" ${defaultProduct === label ? 'selected' : ''}>${label}</option>`;
           }).join('')}
         </select>
       </td>
-      <td><input type="number" class="form-control b-row-price" value="${defaultPrice}" min="0" step="1000" style="padding:5px 8px;font-size:12px;"></td>
-      <td><input type="text" class="form-control b-note" value="${Utils.escapeHtml(note)}" placeholder="Ghi chú..." style="padding:5px 8px;font-size:12px;"></td>
-      <td style="text-align:center;"><button type="button" class="btn-icon danger" onclick="Orders.removeBulkRow(this)" title="Xoá dòng">✕</button></td>
+      <td><input type="number" class="form-control b-row-price" value="${defaultPrice}" min="0" step="1000" style="padding:5px 7px;font-size:12px;"></td>
+      <td>
+        <select class="form-control b-row-status" style="padding:5px 7px;font-size:12px;">
+          <option value="Đã thanh toán" ${defaultStatus === 'Đã thanh toán' ? 'selected' : ''}>✅ Đã TT</option>
+          <option value="Chưa thanh toán" ${defaultStatus === 'Chưa thanh toán' ? 'selected' : ''}>⏳ Chưa TT</option>
+        </select>
+      </td>
+      <td><input type="date" class="form-control b-row-date" value="${Utils.escapeHtml(defaultDate)}" style="padding:5px 7px;font-size:12px;"></td>
+      <td>
+        <select class="form-control b-row-platform" style="padding:5px 7px;font-size:12px;">
+          ${platforms.map(p => `<option value="${Utils.escapeHtml(p)}" ${defaultPlatform === p ? 'selected' : ''}>${Utils.escapeHtml(p)}</option>`).join('')}
+        </select>
+      </td>
+      <td>
+        <select class="form-control b-row-acc" onchange="Orders.onBulkRowAccChange(this)" style="padding:5px 7px;font-size:12px;">
+          <option value="">— Chưa gán —</option>
+          ${sortedAccounts.map(a => {
+            const slots = DataManager.getAccountSlotCount(a._id);
+            return `<option value="${a._id}" data-plan="${a.planId || ''}" data-slots="${slots}" data-num="${a.accNumber}" ${defaultAccId === a._id ? 'selected' : ''}>#${a.accNumber} (${slots}/5) ${a.email.split('@')[0]}</option>`;
+          }).join('')}
+        </select>
+      </td>
+      <td><input type="text" class="form-control b-note" value="${Utils.escapeHtml(opts.note || '')}" placeholder="Ghi chú..." style="padding:5px 7px;font-size:12px;"></td>
+      <td style="text-align:center;white-space:nowrap;">
+        <button type="button" class="btn-icon" onclick="Orders.duplicateBulkRow(this)" title="Nhân bản dòng này" style="font-size:12px;">📄</button>
+        <button type="button" class="btn-icon danger" onclick="Orders.removeBulkRow(this)" title="Xoá dòng">✕</button>
+      </td>
     `;
     tbody.appendChild(tr);
+    this.updateBulkSlotInfo();
+  },
+
+  duplicateBulkRow(btn) {
+    const tr = btn.closest('tr');
+    if (!tr) return;
+    this.addBulkRow({
+      email: '',
+      madon: '',
+      product: tr.querySelector('.b-row-product')?.value,
+      price: Number(tr.querySelector('.b-row-price')?.value) || 0,
+      status: tr.querySelector('.b-row-status')?.value,
+      orderDate: tr.querySelector('.b-row-date')?.value,
+      platform: tr.querySelector('.b-row-platform')?.value,
+      accId: tr.querySelector('.b-row-acc')?.value,
+      note: tr.querySelector('.b-note')?.value || ''
+    });
+    const tbody = document.getElementById('b-rows-tbody');
+    tbody?.lastElementChild?.querySelector('.b-email')?.focus();
+  },
+
+  applyDefaultsToAllRows() {
+    const tbody = document.getElementById('b-rows-tbody');
+    if (!tbody) return;
+    const defaultDate = document.getElementById('b-date')?.value || '';
+    const defaultStatus = document.getElementById('b-status')?.value || 'Đã thanh toán';
+    const defaultPlatform = document.getElementById('b-platform')?.value || '';
+    const defaultAccId = document.getElementById('b-acc')?.value || '';
+
+    Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+      if (defaultDate) tr.querySelector('.b-row-date').value = defaultDate;
+      tr.querySelector('.b-row-status').value = defaultStatus;
+      if (defaultPlatform) tr.querySelector('.b-row-platform').value = defaultPlatform;
+      const accSel = tr.querySelector('.b-row-acc');
+      if (accSel) {
+        accSel.value = defaultAccId;
+        this.onBulkRowAccChange(accSel);
+      }
+    });
+    this.updateBulkSlotInfo();
+    Utils.showToast('Đã áp dụng giá trị mặc định xuống tất cả dòng', 'info');
+  },
+
+  onBulkRowAccChange(selectEl) {
+    const tr = selectEl.closest('tr');
+    if (!tr) return;
+    const opt = selectEl.options[selectEl.selectedIndex];
+    const plan = opt ? opt.getAttribute('data-plan') : '';
+    const prodSelect = tr.querySelector('.b-row-product');
+    if (prodSelect) {
+      if (plan) {
+        prodSelect.value = plan;
+        prodSelect.disabled = true;
+        this.onBulkRowProductChange(prodSelect);
+      } else {
+        prodSelect.disabled = false;
+      }
+    }
     this.updateBulkSlotInfo();
   },
 
@@ -842,22 +930,44 @@ const Orders = {
       }
     }
 
-    if (accSelect && infoEl) {
-      const accId = accSelect.value;
-      if (!accId) {
+    if (infoEl) {
+      const accCounts = {};
+      Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+        const email = tr.querySelector('.b-email')?.value.trim();
+        const accSel = tr.querySelector('.b-row-acc');
+        const accId = accSel?.value || '';
+        if (!email || !accId) return;
+        if (!accCounts[accId]) {
+          const opt = accSel.options[accSel.selectedIndex];
+          accCounts[accId] = {
+            count: 0,
+            used: Number(opt?.getAttribute('data-slots') || 0),
+            num: opt?.getAttribute('data-num') || '?'
+          };
+        }
+        accCounts[accId].count += 1;
+      });
+
+      const overMsgs = [];
+      const okMsgs = [];
+      Object.values(accCounts).forEach(item => {
+        const free = 5 - item.used;
+        if (item.count > free) {
+          overMsgs.push(`Acc #${item.num} chỉ còn ${free} slot (đang chọn ${item.count} đơn)`);
+        } else {
+          okMsgs.push(`Acc #${item.num}: ${item.used + item.count}/5 slot`);
+        }
+      });
+
+      if (overMsgs.length > 0) {
+        infoEl.textContent = `⚠️ Vượt giới hạn slot: ${overMsgs.join(' • ')}`;
+        infoEl.style.color = 'var(--danger)';
+      } else if (okMsgs.length > 0) {
+        infoEl.textContent = `✅ Trạng thái slot sau khi lưu: ${okMsgs.join(' • ')}`;
+        infoEl.style.color = 'var(--success)';
+      } else {
         infoEl.textContent = '';
         infoEl.style.color = '';
-        return;
-      }
-      const selected = accSelect.options[accSelect.selectedIndex];
-      const usedSlots = Number(selected?.getAttribute('data-slots') || 0);
-      const freeSlots = 5 - usedSlots;
-      if (validCount > freeSlots) {
-        infoEl.textContent = `⚠️ Acc này chỉ còn ${freeSlots} slot trống (đang nhập ${validCount} đơn)`;
-        infoEl.style.color = 'var(--danger)';
-      } else {
-        infoEl.textContent = `✅ Còn ${freeSlots} slot trống (${usedSlots + validCount}/5 sau khi lưu)`;
-        infoEl.style.color = 'var(--success)';
       }
     }
   },
@@ -866,7 +976,10 @@ const Orders = {
     const modal = document.getElementById('order-modal');
     modal.classList.remove('active');
     const modalDialog = modal.querySelector('.modal');
-    if (modalDialog) modalDialog.style.maxWidth = '';
+    if (modalDialog) {
+      modalDialog.style.maxWidth = '';
+      modalDialog.style.width = '';
+    }
     this.editingId = null;
     this.modalMode = 'single';
     const saveBtn = document.getElementById('order-save-btn');
@@ -877,36 +990,38 @@ const Orders = {
     if (this.modalMode === 'bulk' && !this.editingId) {
       const tbody = document.getElementById('b-rows-tbody');
       const rows = tbody ? Array.from(tbody.querySelectorAll('tr')) : [];
-      const common = {
-        status: document.getElementById('b-status').value,
-        orderDate: document.getElementById('b-date').value,
-        platform: document.getElementById('b-platform').value,
-        accId: document.getElementById('b-acc').value,
-      };
-
-      let accNumber = '';
-      if (common.accId) {
-        const acc = DataManager.getAccounts().find(a => a._id === common.accId);
-        accNumber = acc ? String(acc.accNumber) : '';
-      }
+      const accounts = DataManager.getAccounts();
 
       const newOrders = [];
+      const accAddCounts = {};
       rows.forEach(tr => {
         const email = tr.querySelector('.b-email')?.value.trim() || '';
         if (!email) return;
         const madon = tr.querySelector('.b-madon')?.value.trim() || '';
         const product = tr.querySelector('.b-row-product')?.value || Utils.getProductLabel(DataManager.getProducts()[0]);
         const price = Number(tr.querySelector('.b-row-price')?.value) || 0;
+        const status = tr.querySelector('.b-row-status')?.value || 'Đã thanh toán';
+        const orderDate = tr.querySelector('.b-row-date')?.value || new Date().toISOString().slice(0, 10);
+        const platform = tr.querySelector('.b-row-platform')?.value || '';
+        const accId = tr.querySelector('.b-row-acc')?.value || '';
         const note = tr.querySelector('.b-note')?.value.trim() || '';
+
+        let accNumber = '';
+        if (accId) {
+          const acc = accounts.find(a => a._id === accId);
+          accNumber = acc ? String(acc.accNumber) : '';
+          accAddCounts[accId] = (accAddCounts[accId] || 0) + 1;
+        }
+
         newOrders.push({
           madon,
           email,
           product,
-          status: common.status,
-          orderDate: common.orderDate,
+          status,
+          orderDate,
           price,
-          platform: common.platform,
-          accId: common.accId,
+          platform,
+          accId,
           accNumber,
           note,
         });
@@ -917,10 +1032,11 @@ const Orders = {
         return;
       }
 
-      if (common.accId) {
-        const currentSlots = DataManager.getAccountSlotCount(common.accId);
-        if (currentSlots + newOrders.length > 5) {
-          Utils.showToast(`Tài khoản Quản lý này chỉ còn ${5 - currentSlots} slot trống, không đủ cho ${newOrders.length} đơn`, 'error');
+      for (const [accId, addCount] of Object.entries(accAddCounts)) {
+        const currentSlots = DataManager.getAccountSlotCount(accId);
+        if (currentSlots + addCount > 5) {
+          const acc = accounts.find(a => a._id === accId);
+          Utils.showToast(`TK Quản lý #${acc ? acc.accNumber : '?'} chỉ còn ${5 - currentSlots} slot trống, không đủ cho ${addCount} đơn`, 'error');
           return;
         }
       }
