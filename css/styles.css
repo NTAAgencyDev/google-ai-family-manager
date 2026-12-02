@@ -2161,3 +2161,47 @@ textarea.form-control {
   30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
   40%, 60% { transform: translate3d(4px, 0, 0); }
 }
+
+/* ============================================
+   DRAG & DROP REORDERING (PRODUCTS)
+   ============================================ */
+.drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: grab;
+  user-select: none;
+  font-size: 14px;
+  letter-spacing: -2px;
+  transition: all var(--transition-fast);
+}
+
+.drag-handle:hover {
+  background: rgba(99, 102, 241, 0.12);
+  color: var(--accent-primary);
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+tr.product-row {
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+tr.product-row.dragging {
+  opacity: 0.45;
+  background: rgba(99, 102, 241, 0.08) !important;
+}
+
+tr.product-row.drag-over-top td {
+  box-shadow: inset 0 2px 0 0 var(--accent-primary);
+}
+
+tr.product-row.drag-over-bottom td {
+  box-shadow: inset 0 -2px 0 0 var(--accent-primary);
+}

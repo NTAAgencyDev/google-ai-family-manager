@@ -477,11 +477,12 @@ const App = {
           <div class="card-title">🏷️ Cấu hình Gói dịch vụ & Bảng giá</div>
         </div>
         <div class="card-body">
-          <p class="text-muted mb-4" style="font-size:12px">Thiết lập danh mục gói dịch vụ, thời hạn, bảo hành và bảng giá tương ứng.</p>
+          <p class="text-muted mb-4" style="font-size:12px">Thiết lập danh mục gói dịch vụ, thời hạn, bảo hành và bảng giá tương ứng. Kéo thả biểu tượng <strong>⋮⋮</strong> (hoặc bấm ▲ ▼) để sắp xếp thứ tự hiển thị trên toàn hệ thống.</p>
           <div class="table-container">
             <table>
               <thead>
                 <tr>
+                  <th style="width:40px;text-align:center;"></th>
                   <th>Tên gói</th>
                   <th>Giá</th>
                   <th>Thời hạn (tháng)</th>
@@ -492,15 +493,20 @@ const App = {
               </thead>
               <tbody id="products-tbody">
                 ${products.map((p, i) => `
-                  <tr>
+                  <tr class="product-row" draggable="true" data-index="${i}">
+                    <td style="text-align:center;"><span class="drag-handle" title="Kéo để sắp xếp thứ tự">⋮⋮</span></td>
                     <td><strong>${Utils.escapeHtml(p.name)}</strong></td>
                     <td>${Utils.formatCurrency(p.price)}</td>
                     <td>${p.duration} tháng</td>
                     <td>${p.warranty !== undefined ? (p.warranty === -1 ? 'Full' : p.warranty + ' tháng') : '—'}</td>
                     <td><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${p.color};vertical-align:middle"></span></td>
                     <td>
-                      <button class="btn-icon" title="Sửa" onclick="App.editProduct(${i})">✏️</button>
-                      <button class="btn-icon text-danger" title="Xoá" onclick="App.deleteProduct(${i})">🗑️</button>
+                      <div style="display:flex;align-items:center;gap:2px;">
+                        <button class="btn-icon" title="Lên" onclick="App.moveProduct(${i}, -1)" ${i === 0 ? 'disabled style="opacity:0.3"' : ''}>▲</button>
+                        <button class="btn-icon" title="Xuống" onclick="App.moveProduct(${i}, 1)" ${i === products.length - 1 ? 'disabled style="opacity:0.3"' : ''}>▼</button>
+                        <button class="btn-icon" title="Sửa" onclick="App.editProduct(${i})">✏️</button>
+                        <button class="btn-icon text-danger" title="Xoá" onclick="App.deleteProduct(${i})">🗑️</button>
+                      </div>
                     </td>
                   </tr>
                 `).join('')}
@@ -623,6 +629,85 @@ const App = {
         </div>
       </div>
     `;
+
+    this._bindProductDragDrop();
+  },
+
+  _bindProductDragDrop() {
+    const tbody = document.getElementById('products-tbody');
+    if (!tbody) return;
+
+    let dragStartIndex = null;
+    let dropPosition = 'bottom';
+
+    const clearOverClasses = () => {
+      tbody.querySelectorAll('.product-row').forEach(r => {
+        r.classList.remove('drag-over-top', 'drag-over-bottom');
+      });
+    };
+
+    tbody.querySelectorAll('.product-row').forEach(row => {
+      row.addEventListener('dragstart', (e) => {
+        dragStartIndex = Number(row.dataset.index);
+        row.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(dragStartIndex));
+      });
+
+      row.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        const targetIndex = Number(row.dataset.index);
+        if (dragStartIndex === null || targetIndex === dragStartIndex) return;
+
+        clearOverClasses();
+        const rect = row.getBoundingClientRect();
+        const offset = e.clientY - rect.top;
+        if (offset < rect.height / 2) {
+          dropPosition = 'top';
+          row.classList.add('drag-over-top');
+        } else {
+          dropPosition = 'bottom';
+          row.classList.add('drag-over-bottom');
+        }
+      });
+
+      row.addEventListener('dragleave', () => {
+        row.classList.remove('drag-over-top', 'drag-over-bottom');
+      });
+
+      row.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const targetIndex = Number(row.dataset.index);
+        clearOverClasses();
+        if (dragStartIndex === null || targetIndex === dragStartIndex) return;
+
+        let toIndex = dropPosition === 'bottom' ? targetIndex + 1 : targetIndex;
+        if (dragStartIndex < toIndex) toIndex -= 1;
+        this.reorderProducts(dragStartIndex, toIndex);
+      });
+
+      row.addEventListener('dragend', () => {
+        row.classList.remove('dragging');
+        clearOverClasses();
+        dragStartIndex = null;
+      });
+    });
+  },
+
+  reorderProducts(fromIndex, toIndex) {
+    const products = DataManager.getProducts();
+    if (fromIndex < 0 || fromIndex >= products.length || toIndex < 0 || toIndex >= products.length || fromIndex === toIndex) {
+      return;
+    }
+    const [moved] = products.splice(fromIndex, 1);
+    products.splice(toIndex, 0, moved);
+    DataManager.saveProducts(products);
+    Utils.showToast(`Đã cập nhật thứ tự gói "${moved.name}"`, 'success');
+    this._renderSettings();
+  },
+
+  moveProduct(index, direction) {
+    this.reorderProducts(index, index + direction);
   },
 
   // --- Platform management ---
