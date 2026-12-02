@@ -2205,3 +2205,111 @@ tr.product-row.drag-over-top td {
 tr.product-row.drag-over-bottom td {
   box-shadow: inset 0 -2px 0 0 var(--accent-primary);
 }
+
+/* ============================================
+   STACKED ACCORDION CARDS (BULK ORDERS)
+   ============================================ */
+.bulk-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.bulk-card {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.bulk-card:hover {
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+.bulk-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-input);
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 1px solid var(--border-color-light);
+}
+
+.bulk-card.collapsed .bulk-card-header {
+  border-bottom: none;
+}
+
+.bulk-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.bulk-card-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent-gradient);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.bulk-card-email {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 210px;
+}
+
+.bulk-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bulk-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bulk-card-chevron {
+  font-size: 12px;
+  color: var(--text-muted);
+  transition: transform var(--transition-fast);
+  margin-left: 4px;
+}
+
+.bulk-card.collapsed .bulk-card-chevron {
+  transform: rotate(-90deg);
+}
+
+.bulk-card-body {
+  padding: 14px;
+}
+
+.bulk-card.collapsed .bulk-card-body {
+  display: none;
+}
