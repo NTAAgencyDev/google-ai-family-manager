@@ -454,19 +454,36 @@ const App = {
           <div class="card-title">🏪 Quản lý nền tảng bán hàng</div>
         </div>
         <div class="card-body">
-          <p class="text-muted mb-4" style="font-size:12px">Thêm hoặc xoá các nền tảng bán hàng. Danh sách này sẽ hiển thị trong form đơn hàng.</p>
-          <div class="tag-list" id="platform-tags">
-            ${platforms.map(p => `
-              <div class="tag-item">
-                ${Utils.escapeHtml(p)}
-                <button class="tag-remove" onclick="App.removePlatform('${Utils.escapeHtml(p)}')" title="Xoá">✕</button>
-              </div>
-            `).join('')}
-            <button class="tag-add" onclick="App.addPlatformPrompt()">+ Thêm nền tảng</button>
+          <p class="text-muted mb-4" style="font-size:12px">Thêm, xoá và sắp xếp thứ tự các nền tảng bán hàng. Kéo thả biểu tượng <strong>⋮⋮</strong> (hoặc bấm ▲ ▼) để đổi thứ tự hiển thị trong form đơn hàng.</p>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:40px;text-align:center;"></th>
+                  <th>Tên nền tảng</th>
+                  <th style="width:140px;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="platforms-tbody">
+                ${platforms.map((p, i) => `
+                  <tr class="product-row platform-row" draggable="true" data-index="${i}">
+                    <td style="text-align:center;"><span class="drag-handle" title="Kéo để sắp xếp thứ tự">⋮⋮</span></td>
+                    <td><strong>${Utils.escapeHtml(p)}</strong></td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:2px;">
+                        <button class="btn-icon" title="Lên" onclick="App.movePlatform(${i}, -1)" ${i === 0 ? 'disabled style="opacity:0.3"' : ''}>▲</button>
+                        <button class="btn-icon" title="Xuống" onclick="App.movePlatform(${i}, 1)" ${i === platforms.length - 1 ? 'disabled style="opacity:0.3"' : ''}>▼</button>
+                        <button class="btn-icon text-danger" title="Xoá" onclick="App.removePlatform('${Utils.escapeHtml(p).replace(/'/g, "\\'")}')">🗑️</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
-          <div class="mt-4" style="padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.05)">
-            <p class="text-muted mb-2" style="font-size:12px">Nếu bạn có dữ liệu cũ bị sai khác chữ hoa chữ thường (vd: "datammo" và "Datammo"), hãy bấm nút dưới đây để đồng nhất toàn bộ về viết hoa chữ cái đầu.</p>
-            <button class="btn btn-secondary" onclick="App.normalizePlatforms()">✨ Chuẩn hoá toàn bộ Nền tảng</button>
+          <div class="mt-4" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <button class="btn btn-secondary" onclick="App.addPlatformPrompt()">➕ Thêm nền tảng</button>
+            <button class="btn btn-secondary" onclick="App.normalizePlatforms()" title="Đồng nhất viết hoa chữ cái đầu">✨ Chuẩn hoá tên Nền tảng</button>
           </div>
         </div>
       </div>
@@ -614,23 +631,24 @@ const App = {
       </div>
     `;
 
-    this._bindProductDragDrop();
+    this._bindDragDropList('platforms-tbody', '.platform-row', (from, to) => this.reorderPlatforms(from, to));
+    this._bindDragDropList('products-tbody', '.product-row', (from, to) => this.reorderProducts(from, to));
   },
 
-  _bindProductDragDrop() {
-    const tbody = document.getElementById('products-tbody');
+  _bindDragDropList(tbodyId, rowSelector, onReorder) {
+    const tbody = document.getElementById(tbodyId);
     if (!tbody) return;
 
     let dragStartIndex = null;
     let dropPosition = 'bottom';
 
     const clearOverClasses = () => {
-      tbody.querySelectorAll('.product-row').forEach(r => {
+      tbody.querySelectorAll(rowSelector).forEach(r => {
         r.classList.remove('drag-over-top', 'drag-over-bottom');
       });
     };
 
-    tbody.querySelectorAll('.product-row').forEach(row => {
+    tbody.querySelectorAll(rowSelector).forEach(row => {
       row.addEventListener('dragstart', (e) => {
         dragStartIndex = Number(row.dataset.index);
         row.classList.add('dragging');
@@ -667,7 +685,7 @@ const App = {
 
         let toIndex = dropPosition === 'bottom' ? targetIndex + 1 : targetIndex;
         if (dragStartIndex < toIndex) toIndex -= 1;
-        this.reorderProducts(dragStartIndex, toIndex);
+        onReorder(dragStartIndex, toIndex);
       });
 
       row.addEventListener('dragend', () => {
@@ -676,6 +694,25 @@ const App = {
         dragStartIndex = null;
       });
     });
+  },
+
+  reorderPlatforms(fromIndex, toIndex) {
+    const platforms = DataManager.getPlatforms();
+    if (fromIndex < 0 || fromIndex >= platforms.length || toIndex < 0 || toIndex >= platforms.length || fromIndex === toIndex) {
+      return;
+    }
+    const [moved] = platforms.splice(fromIndex, 1);
+    platforms.splice(toIndex, 0, moved);
+    DataManager.savePlatforms(platforms);
+    if (SheetsAPI.isConnected()) {
+      SheetsAPI.queueSync(() => SheetsAPI.syncSheet('Nền tảng', platforms.map(n => ({ name: n }))));
+    }
+    Utils.showToast(`Đã cập nhật thứ tự nền tảng "${moved}"`, 'success');
+    this._renderSettings();
+  },
+
+  movePlatform(index, direction) {
+    this.reorderPlatforms(index, index + direction);
   },
 
   reorderProducts(fromIndex, toIndex) {
