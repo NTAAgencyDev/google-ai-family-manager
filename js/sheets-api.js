@@ -147,15 +147,6 @@ const SheetsAPI = {
     return result;
   },
 
-  async sendEmails(emails) {
-    const result = await this._post({
-      action: 'sendEmails',
-      emails: emails,
-    });
-    if (result.error) throw new Error(result.error);
-    return result;
-  },
-
   // ==========================================
   // SYNC MANAGER
   // ==========================================
@@ -252,7 +243,6 @@ const SheetsAPI = {
         platforms: DataManager.getPlatforms(),
         products: DataManager.getProducts(),
         settings: [
-          { key: 'emailTemplate', value: DataManager.getEmailTemplate() },
           { key: 'telegramBotToken', value: DataManager.getSetting('telegramBotToken') || '' },
           { key: 'telegramChatId', value: DataManager.getSetting('telegramChatId') || '' },
           { key: 'bankId', value: DataManager.getSetting('bankId') || '' },
@@ -343,9 +333,6 @@ const SheetsAPI = {
           if (row.key) settingsMap[row.key] = row.value || '';
         });
         
-        if (settingsMap['emailTemplate']) {
-          DataManager.saveEmailTemplate(settingsMap['emailTemplate']);
-        }
         DataManager.setSetting('telegramBotToken', settingsMap['telegramBotToken'] || '');
         DataManager.setSetting('telegramChatId', settingsMap['telegramChatId'] || '');
         DataManager.setSetting('bankId', settingsMap['bankId'] || '');

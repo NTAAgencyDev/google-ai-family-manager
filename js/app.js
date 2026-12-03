@@ -567,22 +567,6 @@ const App = {
         </div>
       </div>
 
-      <!-- Email Template -->
-      <div class="card mb-4">
-        <div class="card-header">
-          <div class="card-title">✉️ Mẫu Email nhắc gia hạn</div>
-        </div>
-        <div class="card-body">
-          <p class="text-muted mb-4" style="font-size:12px">Tuỳ chỉnh mẫu Email để gửi thông báo nhắc gia hạn. Sử dụng biến <code>[Ten_Goi]</code> để hệ thống tự động điền "1 Tháng", "6 Tháng"...</p>
-          <div class="form-group">
-            <textarea class="form-control" id="settings-email-template" rows="12" style="font-family: monospace; font-size: 13px;">${Utils.escapeHtml(DataManager.getEmailTemplate())}</textarea>
-          </div>
-          <div class="mt-2">
-            <button class="btn btn-primary" onclick="App.saveEmailTemplate()">💾 Lưu mẫu Email</button>
-          </div>
-        </div>
-      </div>
-
       <!-- Import/Export -->
       <div class="card mb-4">
         <div class="card-header">
@@ -867,14 +851,6 @@ const App = {
       Utils.showToast(`Đã xoá gói dịch vụ "${p.name}"`, 'success');
       this._renderSettings();
     }
-  },
-
-  // --- Email Template ---
-  saveEmailTemplate() {
-    const text = document.getElementById('settings-email-template').value;
-    DataManager.saveEmailTemplate(text);
-    Utils.showToast('Đã lưu mẫu email', 'success');
-    App.pushToSheet();
   },
 
   saveAdminPassword() {
