@@ -303,10 +303,21 @@ const SheetsAPI = {
       }
 
       if (sheetData['Acc mẹ']) {
-        const accounts = sheetData['Acc mẹ'].map(row => ({
-          ...row,
-          accNumber: Number(row.accNumber) || 0,
-        }));
+        const accounts = sheetData['Acc mẹ'].map(row => {
+          let status = row.status || 'active';
+          let note = row.note || '';
+          // Auto-recover if previous schema wrote status into note column
+          if (!row.status && (note === 'lost_pro' || note === 'active')) {
+            status = note;
+            note = '';
+          }
+          return {
+            ...row,
+            accNumber: Number(row.accNumber) || 0,
+            status,
+            note,
+          };
+        });
         DataManager.saveAccounts(accounts);
       }
 

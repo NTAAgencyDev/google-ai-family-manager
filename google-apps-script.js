@@ -21,7 +21,7 @@
 // --- Sheet column headers ---
 const HEADERS = {
   'Đơn hàng': ['_id', 'madon', 'email', 'product', 'status', 'orderDate', 'price', 'platform', 'accId', 'accNumber', 'note', 'createdAt', 'history', 'refundStatus', 'refundAmount'],
-  'Acc mẹ': ['_id', 'accNumber', 'email', 'planId', 'status', 'note', 'createdAt'],
+  'Acc mẹ': ['_id', 'accNumber', 'email', 'planId', 'note', 'createdAt', 'status'],
   'Nền tảng': ['name'],
   'Sản phẩm': ['id', 'name', 'price', 'color', 'duration', 'warranty'],
   'Cài đặt': ['key', 'value']
@@ -235,6 +235,27 @@ function syncSheet(sheetName, dataArray) {
   return { success: true, count: rows.length };
 }
 
+function ensureSheetHeaders(sheet, sheetName) {
+  const defaultHeaders = HEADERS[sheetName] || [];
+  const lastCol = sheet.getLastColumn();
+  if (lastCol === 0) {
+    if (defaultHeaders.length > 0) {
+      sheet.getRange(1, 1, 1, defaultHeaders.length).setValues([defaultHeaders]);
+      sheet.getRange(1, 1, 1, defaultHeaders.length).setFontWeight('bold');
+    }
+    return defaultHeaders;
+  }
+
+  const currentHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim());
+  const missing = defaultHeaders.filter(h => currentHeaders.indexOf(h) === -1);
+  if (missing.length > 0) {
+    sheet.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
+    sheet.getRange(1, lastCol + 1, 1, missing.length).setFontWeight('bold');
+    return currentHeaders.concat(missing);
+  }
+  return currentHeaders;
+}
+
 function addRow(sheetName, rowData) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   
@@ -246,15 +267,14 @@ function addRow(sheetName, rowData) {
   }
   
   let sheet = ss.getSheetByName(sheetName);
-  const headers = HEADERS[sheetName];
+  const defaultHeaders = HEADERS[sheetName];
 
-  if (!headers) return { error: 'Unknown sheet: ' + sheetName };
+  if (!defaultHeaders) return { error: 'Unknown sheet: ' + sheetName };
 
   if (!sheet) {
     sheet = ss.insertSheet(sheetName);
-    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
   }
+  const headers = ensureSheetHeaders(sheet, sheetName);
 
   const row = headers.map(h => formatForSheet(rowData[h]));
 
@@ -268,7 +288,7 @@ function updateRow(sheetName, id, rowData) {
 
   if (!sheet) return { error: 'Sheet not found: ' + sheetName };
 
-  const headers = HEADERS[sheetName];
+  const headers = ensureSheetHeaders(sheet, sheetName);
   const idCol = headers.indexOf('_id') + 1; // 1-indexed
   if (idCol === 0) return { error: 'No _id column in ' + sheetName };
 
