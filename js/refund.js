@@ -114,7 +114,8 @@ const Refund = {
   async confirmRefund(amount) {
     if (!this.currentOrder) return;
     
-    if (!confirm('Xác nhận đã hoàn tiền cho khách hàng này? Thao tác này sẽ lưu vào Google Sheets.')) {
+    const confirmed = await Utils.confirm('Xác nhận đã hoàn tiền cho khách hàng này? Thao tác này sẽ lưu vào Google Sheets.');
+    if (!confirmed) {
       return;
     }
 

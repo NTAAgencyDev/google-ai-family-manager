@@ -482,7 +482,8 @@ const App = {
             </table>
           </div>
           <div class="mt-4" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <button class="btn btn-secondary" onclick="App.addPlatformPrompt()">➕ Thêm nền tảng</button>
+            <input type="text" class="form-control" id="new-platform-input" placeholder="Nhập tên nền tảng mới..." style="max-width:240px;" onkeydown="if(event.key==='Enter'){event.preventDefault();App.addPlatformFromInput();}">
+            <button class="btn btn-primary" onclick="App.addPlatformFromInput()">➕ Thêm nền tảng</button>
             <button class="btn btn-secondary" onclick="App.normalizePlatforms()" title="Đồng nhất viết hoa chữ cái đầu">✨ Chuẩn hoá tên Nền tảng</button>
           </div>
         </div>
@@ -732,11 +733,16 @@ const App = {
   },
 
   // --- Platform management ---
-  addPlatformPrompt() {
-    const name = prompt('Nhập tên nền tảng bán hàng mới:');
-    if (!name || !name.trim()) return;
-    if (DataManager.addPlatform(name.trim())) {
-      Utils.showToast(`Đã thêm nền tảng "${name.trim()}"`, 'success');
+  addPlatformFromInput() {
+    const input = document.getElementById('new-platform-input');
+    const name = input ? input.value.trim() : '';
+    if (!name) {
+      Utils.showToast('Vui lòng nhập tên nền tảng bán hàng', 'warning');
+      input?.focus();
+      return;
+    }
+    if (DataManager.addPlatform(name)) {
+      Utils.showToast(`Đã thêm nền tảng "${name}"`, 'success');
       this._renderSettings();
     } else {
       Utils.showToast('Nền tảng này đã tồn tại', 'warning');
@@ -923,20 +929,18 @@ const App = {
     this.openProductModal(index);
   },
 
-  deleteProduct(index) {
+  async deleteProduct(index) {
     const products = DataManager.getProducts();
     const p = products[index];
     if (!p) return;
 
-    if (confirm(`Bạn có chắc chắn muốn xoá gói dịch vụ "${p.name}"?`)) {
-      products.splice(index, 1);
-      DataManager.saveProducts(products);
-      if (SheetsAPI.isConnected()) {
-        SheetsAPI.queueSync(() => SheetsAPI.syncSheet('Sản phẩm', products));
-      }
-      Utils.showToast(`Đã xoá gói dịch vụ "${p.name}"`, 'success');
-      this._renderSettings();
-    }
+    const confirmed = await Utils.confirm(`Bạn có chắc chắn muốn xoá gói dịch vụ "${p.name}"?`);
+    if (!confirmed) return;
+
+    products.splice(index, 1);
+    DataManager.saveProducts(products);
+    Utils.showToast(`Đã xoá gói dịch vụ "${p.name}"`, 'success');
+    this._renderSettings();
   },
 
   saveAdminPassword() {
@@ -1053,37 +1057,6 @@ const App = {
   // ==========================================
   // GOOGLE SHEETS CONNECTION
   // ==========================================
-  saveSheetUrl() {
-    const url = document.getElementById('f-sheets-url').value.trim();
-    SheetsAPI.setUrl(url);
-    if (url) {
-      Utils.showToast('Đã lưu URL Google Apps Script', 'success');
-    } else {
-      Utils.showToast('Đã xoá kết nối Google Sheet', 'info');
-      SheetsAPI._updateSyncUI('idle');
-    }
-    this._renderSettings();
-  },
-
-  async testSheetConnection() {
-    const url = document.getElementById('f-sheets-url').value.trim();
-    if (!url) {
-      Utils.showToast('Vui lòng nhập URL trước', 'error');
-      return;
-    }
-
-    SheetsAPI.setUrl(url);
-    Utils.showToast('Đang kiểm tra kết nối...', 'info');
-
-    try {
-      await SheetsAPI.testConnection();
-      Utils.showToast('✅ Kết nối thành công! Dữ liệu sẽ tự động đồng bộ.', 'success');
-      this._renderSettings();
-    } catch (err) {
-      Utils.showToast('❌ Không kết nối được: ' + err.message, 'error');
-    }
-  },
-
   async pullFromSheet() {
     try {
       Utils.showToast('Đang kéo dữ liệu từ Google Sheet...', 'info');

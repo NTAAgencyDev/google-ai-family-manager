@@ -541,12 +541,13 @@ const DataManager = {
 
   exportBackup() {
     const data = {
-      version: 4,
+      version: 5,
       exportedAt: new Date().toISOString(),
       orders: this.getOrders(),
       accounts: this.getAccounts(),
       platforms: this.getPlatforms(),
       products: this.getProducts(),
+      settings: this.getSettings(),
     };
     Utils.exportJSON(data, `google-ai-family-manager-backup-${Utils.formatDateISO(new Date())}.json`);
     return data;
@@ -558,5 +559,8 @@ const DataManager = {
     if (Array.isArray(data.accounts)) this.saveAccounts(data.accounts);
     if (Array.isArray(data.platforms)) this.savePlatforms(data.platforms);
     if (Array.isArray(data.products)) this.saveProducts(data.products);
+    if (data.settings && typeof data.settings === 'object') {
+      localStorage.setItem(this.KEYS.SETTINGS, JSON.stringify({ ...this.getSettings(), ...data.settings }));
+    }
   },
 };
