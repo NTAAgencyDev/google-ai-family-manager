@@ -275,7 +275,8 @@ const DataManager = {
     return products.map(p => ({
       ...p,
       duration: p.duration !== undefined ? Number(p.duration) : 1,
-      warranty: p.warranty !== undefined ? Number(p.warranty) : 0
+      warranty: p.warranty !== undefined ? Number(p.warranty) : 0,
+      warrantyUnit: p.warrantyUnit || (Number(p.warranty) === -1 ? 'full' : (Number(p.warranty) > 0 ? 'month' : 'none'))
     }));
   },
 

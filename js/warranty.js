@@ -99,20 +99,19 @@ const Warranty = {
         planMonths = product && product.duration ? product.duration : 1;
       }
 
-      // Parse warranty duration
-      let warrantyMonths = product && product.warranty !== undefined && product.warranty > 0 ? Number(product.warranty) : (product && product.warranty === -1 ? -1 : Utils.parseWarrantyMonths(o.product));
-      if (warrantyMonths === -1) warrantyMonths = planMonths; // BHF = full plan duration
-
-      // Calculate expiry date for plan
-      const planExpDate = new Date(orderDate);
-      planExpDate.setDate(planExpDate.getDate() + (planMonths * 30));
-
-      // Calculate warranty expiry
-      let warrantyExpDate = null;
-      if (warrantyMonths > 0) {
-        warrantyExpDate = new Date(orderDate);
-        warrantyExpDate.setDate(warrantyExpDate.getDate() + (warrantyMonths * 30));
-      }
+      // Calculate warranty expiry (supports hour, day, month, full)
+      const wResult = Utils.calculateWarrantyExpiryDate(orderDate, product, o.product, planMonths);
+      const warrantyExpDate = wResult ? wResult.expDate : null;
+      const warrantyInfo = wResult ? wResult.info : { value: 0, unit: 'none' };
+      const warrantyDurationText = warrantyInfo.unit === 'full'
+        ? `${planMonths} tháng (Full)`
+        : warrantyInfo.unit === 'hour'
+          ? `${warrantyInfo.value} giờ`
+          : warrantyInfo.unit === 'day'
+            ? `${warrantyInfo.value} ngày`
+            : warrantyInfo.unit === 'month'
+              ? `${warrantyInfo.value} tháng`
+              : '—';
 
       // Calculate days left
       const now = new Date();
@@ -138,7 +137,7 @@ const Warranty = {
         ...o,
         orderDateParsed: orderDate,
         planMonths,
-        warrantyMonths,
+        warrantyDurationText,
         warrantyExpDate,
         warrantyDaysLeft,
         warrantyStatus,
@@ -222,7 +221,7 @@ const Warranty = {
       }
 
       // Warranty info
-      const warrantyDuration = item.warrantyMonths > 0 ? `${item.warrantyMonths} tháng` : '—';
+      const warrantyDuration = item.warrantyDurationText || '—';
       const warrantyExpStr = item.warrantyExpDate ? Utils.formatDate(item.warrantyExpDate) : '—';
 
       return `
@@ -260,16 +259,13 @@ const Warranty = {
       if (!orderDate || isNaN(orderDate)) return;
 
       const product = Utils.findProductByLabel(DataManager.getProducts(), o.product);
-      let warrantyMonths = product && product.warranty !== undefined && product.warranty > 0 ? Number(product.warranty) : (product && product.warranty === -1 ? -1 : Utils.parseWarrantyMonths(o.product));
-      if (warrantyMonths === -1) warrantyMonths = product && product.duration ? product.duration : (Utils.parsePlanMonths(o.product) || 1);
-      if (warrantyMonths <= 0) return;
-
-      const warrantyExpDate = new Date(orderDate);
-      warrantyExpDate.setDate(warrantyExpDate.getDate() + (warrantyMonths * 30));
+      const planMonths = Utils.parsePlanMonths(o.product) || (product && product.duration ? product.duration : 1);
+      const wResult = Utils.calculateWarrantyExpiryDate(orderDate, product, o.product, planMonths);
+      if (!wResult || !wResult.expDate) return;
 
       const now = new Date();
       now.setHours(0, 0, 0, 0);
-      const wExp = new Date(warrantyExpDate);
+      const wExp = new Date(wResult.expDate);
       wExp.setHours(0, 0, 0, 0);
       const daysLeft = Math.ceil((wExp - now) / (1000 * 60 * 60 * 24));
 

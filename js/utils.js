@@ -84,14 +84,45 @@ const Utils = {
     return Math.round((to - from) / 86400000);
   },
 
+  // Normalize warranty info from a product object
+  getProductWarrantyInfo(p) {
+    if (!p) return { value: 0, unit: 'none' };
+    const unit = p.warrantyUnit || '';
+    const val = Number(p.warranty);
+    if (unit === 'full' || val === -1) return { value: -1, unit: 'full' };
+    if (unit === 'none' || isNaN(val) || val <= 0) return { value: 0, unit: 'none' };
+    if (unit === 'hour' || unit === 'day' || unit === 'month') return { value: val, unit };
+    // Backward compatibility: positive warranty without unit means months
+    return { value: val, unit: 'month' };
+  },
+
+  // Short label for dropdown/badge, e.g. "BH 24h", "BH 7 ngày", "BH 3T", "BH Full"
+  getWarrantyShortLabel(p) {
+    const info = this.getProductWarrantyInfo(p);
+    if (info.unit === 'full') return 'BH Full';
+    if (info.unit === 'hour') return `BH ${info.value}h`;
+    if (info.unit === 'day') return `BH ${info.value} ngày`;
+    if (info.unit === 'month') return `BH ${info.value}T`;
+    return '';
+  },
+
+  // Human-readable text for tables, e.g. "24 giờ", "7 ngày", "3 tháng", "Full", "Không BH"
+  getWarrantyDisplayText(p) {
+    const info = this.getProductWarrantyInfo(p);
+    if (info.unit === 'full') return 'Full';
+    if (info.unit === 'hour') return `${info.value} giờ`;
+    if (info.unit === 'day') return `${info.value} ngày`;
+    if (info.unit === 'month') return `${info.value} tháng`;
+    return '—';
+  },
+
   // Generate a detailed label for a product, e.g. "1 Năm (BH 3T) — 69,000đ"
   getProductLabel(p, includePrice = false) {
     if (!p) return '';
     let label = p.name || '';
-    if (p.warranty && p.warranty > 0) {
-      label += ` (BH ${p.warranty}T)`;
-    } else if (p.warranty === -1) {
-      label += ' (BH Full)';
+    const wShort = this.getWarrantyShortLabel(p);
+    if (wShort) {
+      label += ` (${wShort})`;
     }
     if (includePrice) {
       label += ` — ${this.formatCurrency(p.price)}`;
@@ -115,18 +146,59 @@ const Utils = {
     return null; // Return null if we can't confidently parse it from the name
   },
 
-  parseWarrantyMonths(productName) {
-    if (!productName) return 0;
+  parseWarrantyInfo(productName) {
+    if (!productName) return { value: 0, unit: 'none' };
     const name = String(productName).toLowerCase();
-    
-    if (name.includes('bhf') || name.includes('bảo hành full') || name.includes('bh full')) return -1;
-    
-    if (name.match(/(?:bh|bảo hành).*1\s*(?:năm|nam)/i)) return 12;
-    
-    const match = name.match(/(?:bh|bảo hành)\s*(\d+)\s*(?:tháng|thang|m)?/i);
-    if (match) return Number(match[1]);
 
+    if (name.includes('bhf') || name.includes('bảo hành full') || name.includes('bh full')) {
+      return { value: -1, unit: 'full' };
+    }
+
+    const hourMatch = name.match(/(?:bh|bảo hành)\s*(\d+)\s*(?:h|giờ|gio)/i);
+    if (hourMatch) return { value: Number(hourMatch[1]), unit: 'hour' };
+
+    const dayMatch = name.match(/(?:bh|bảo hành)\s*(\d+)\s*(?:d|ngày|ngay)/i);
+    if (dayMatch) return { value: Number(dayMatch[1]), unit: 'day' };
+
+    if (name.match(/(?:bh|bảo hành).*1\s*(?:năm|nam)/i)) return { value: 12, unit: 'month' };
+
+    const monthMatch = name.match(/(?:bh|bảo hành)\s*(\d+)\s*(?:tháng|thang|t|m)?/i);
+    if (monthMatch) return { value: Number(monthMatch[1]), unit: 'month' };
+
+    return { value: 0, unit: 'none' };
+  },
+
+  parseWarrantyMonths(productName) {
+    const info = this.parseWarrantyInfo(productName);
+    if (info.unit === 'full') return -1;
+    if (info.unit === 'month') return info.value;
+    if (info.unit === 'day') return info.value / 30;
+    if (info.unit === 'hour') return info.value / (24 * 30);
     return 0;
+  },
+
+  calculateWarrantyExpiryDate(orderDate, product, productName, planMonths = 1) {
+    const start = this.parseLocalDate(orderDate);
+    if (!start) return null;
+
+    let info = product ? this.getProductWarrantyInfo(product) : { value: 0, unit: 'none' };
+    if (info.unit === 'none' && productName) {
+      info = this.parseWarrantyInfo(productName);
+    }
+    if (info.unit === 'none') return { expDate: null, info };
+
+    const expDate = new Date(start);
+    if (info.unit === 'full') {
+      expDate.setDate(expDate.getDate() + (Number(planMonths || 1) * 30));
+    } else if (info.unit === 'hour') {
+      const days = Math.max(1, Math.ceil(info.value / 24));
+      expDate.setDate(expDate.getDate() + days);
+    } else if (info.unit === 'day') {
+      expDate.setDate(expDate.getDate() + info.value);
+    } else if (info.unit === 'month') {
+      expDate.setDate(expDate.getDate() + (info.value * 30));
+    }
+    return { expDate, info };
   },
 
   // --- ID Generation ---

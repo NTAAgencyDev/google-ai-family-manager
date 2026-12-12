@@ -174,32 +174,9 @@ const Customer = {
   
   calculateWarrantyExpiry(orderDateStr, productName) {
     const product = Utils.findProductByLabel(this.availableProducts || [], productName);
-    
-    let wMonths = 0;
-    if (product && product.warranty !== undefined && product.warranty > 0) {
-      wMonths = Number(product.warranty);
-    } else if (product && product.warranty === -1) {
-      wMonths = -1; // Full
-    } else {
-      wMonths = Utils.parseWarrantyMonths(productName);
-    }
-    
-    if (wMonths === 0) return null;
-    
-    let orderDate = Utils.parseVietnameseDate(orderDateStr);
-    if (!orderDate || isNaN(orderDate)) orderDate = new Date();
-    
-    // Check for full warranty
-    if (wMonths === -1) {
-      const pMonths = (product && product.duration !== undefined) ? Number(product.duration) : (Utils.parsePlanMonths(productName) || 1);
-      const wDate = new Date(orderDate);
-      wDate.setDate(wDate.getDate() + (pMonths * 30));
-      return wDate;
-    }
-    
-    const wDate = new Date(orderDate);
-    wDate.setDate(wDate.getDate() + (wMonths * 30));
-    return wDate;
+    const pMonths = (product && product.duration !== undefined) ? Number(product.duration) : (Utils.parsePlanMonths(productName) || 1);
+    const result = Utils.calculateWarrantyExpiryDate(orderDateStr, product, productName, pMonths);
+    return result ? result.expDate : null;
   },
   
   calculateDays(expDate) {

@@ -23,7 +23,7 @@ const HEADERS = {
   'Đơn hàng': ['_id', 'madon', 'email', 'product', 'status', 'orderDate', 'price', 'platform', 'accId', 'accNumber', 'note', 'createdAt', 'history', 'refundStatus', 'refundAmount'],
   'Acc mẹ': ['_id', 'accNumber', 'email', 'planId', 'note', 'createdAt', 'status'],
   'Nền tảng': ['name'],
-  'Sản phẩm': ['id', 'name', 'price', 'color', 'duration', 'warranty'],
+  'Sản phẩm': ['id', 'name', 'price', 'color', 'duration', 'warranty', 'warrantyUnit'],
   'Cài đặt': ['key', 'value']
 };
 
@@ -367,9 +367,12 @@ function getCustomerInfo(email) {
 function getProductLabelGAS(p) {
   if (!p) return '';
   let label = p.name || '';
+  const unit = p.warrantyUnit || '';
   const w = Number(p.warranty || 0);
-  if (w > 0) label += ` (BH ${w}T)`;
-  else if (w === -1) label += ' (BH Full)';
+  if (unit === 'full' || w === -1) label += ' (BH Full)';
+  else if (unit === 'hour' && w > 0) label += ` (BH ${w}h)`;
+  else if (unit === 'day' && w > 0) label += ` (BH ${w} ngày)`;
+  else if (w > 0) label += ` (BH ${w}T)`;
   return label;
 }
 

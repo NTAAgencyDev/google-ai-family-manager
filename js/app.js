@@ -503,7 +503,7 @@ const App = {
                   <th>Tên gói</th>
                   <th>Giá</th>
                   <th>Thời hạn (tháng)</th>
-                  <th>Bảo hành (tháng)</th>
+                  <th>Bảo hành</th>
                   <th>Màu</th>
                   <th>Thao tác</th>
                 </tr>
@@ -515,7 +515,7 @@ const App = {
                     <td><strong>${Utils.escapeHtml(p.name)}</strong></td>
                     <td>${Utils.formatCurrency(p.price)}</td>
                     <td>${p.duration} tháng</td>
-                    <td>${p.warranty !== undefined ? (p.warranty === -1 ? 'Full' : p.warranty + ' tháng') : '—'}</td>
+                    <td>${Utils.getWarrantyDisplayText(p)}</td>
                     <td><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${p.color};vertical-align:middle"></span></td>
                     <td>
                       <div style="display:flex;align-items:center;gap:2px;">
@@ -750,6 +750,34 @@ const App = {
   },
 
   // --- Product management ---
+  onWarrantyUnitChange() {
+    const unitEl = document.getElementById('product-warranty-unit');
+    const valEl = document.getElementById('product-warranty-value');
+    const hintEl = document.getElementById('product-warranty-hint');
+    if (!unitEl || !valEl || !hintEl) return;
+
+    const unit = unitEl.value;
+    if (unit === 'none') {
+      valEl.style.display = 'none';
+      hintEl.textContent = 'Gói này không kèm bảo hành';
+    } else if (unit === 'full') {
+      valEl.style.display = 'none';
+      hintEl.textContent = 'Bảo hành trọn thời hạn sử dụng của gói';
+    } else if (unit === 'hour') {
+      valEl.style.display = '';
+      if (!valEl.value || Number(valEl.value) < 1) valEl.value = '24';
+      hintEl.textContent = 'Ví dụ: nhập 24 → hiển thị "BH 24h"';
+    } else if (unit === 'day') {
+      valEl.style.display = '';
+      if (!valEl.value || Number(valEl.value) < 1) valEl.value = '7';
+      hintEl.textContent = 'Ví dụ: nhập 3 hoặc 7 → hiển thị "BH 3 ngày", "BH 7 ngày"';
+    } else {
+      valEl.style.display = '';
+      if (!valEl.value || Number(valEl.value) < 1) valEl.value = '1';
+      hintEl.textContent = 'Ví dụ: nhập 1, 3 hoặc 6 → hiển thị "BH 1T", "BH 3T", "BH 6T"';
+    }
+  },
+
   openProductModal(index = null) {
     this.editingProductIndex = index;
     const modal = document.getElementById('product-modal');
@@ -757,24 +785,29 @@ const App = {
     const nameInput = document.getElementById('product-name');
     const priceInput = document.getElementById('product-price');
     const durationInput = document.getElementById('product-duration');
-    const warrantyInput = document.getElementById('product-warranty');
+    const warrantyUnitInput = document.getElementById('product-warranty-unit');
+    const warrantyValInput = document.getElementById('product-warranty-value');
 
     if (index !== null) {
       const products = DataManager.getProducts();
       const p = products[index];
+      const wInfo = Utils.getProductWarrantyInfo(p);
       title.textContent = 'Sửa thông tin gói dịch vụ';
       nameInput.value = p.name;
       priceInput.value = p.price;
       durationInput.value = p.duration;
-      warrantyInput.value = p.warranty !== undefined ? p.warranty : 0;
+      warrantyUnitInput.value = wInfo.unit;
+      warrantyValInput.value = wInfo.value > 0 ? wInfo.value : '1';
     } else {
       title.textContent = 'Thêm gói dịch vụ mới';
       document.getElementById('product-form').reset();
       priceInput.value = '40000';
       durationInput.value = '1';
-      warrantyInput.value = '0';
+      warrantyUnitInput.value = 'none';
+      warrantyValInput.value = '1';
     }
 
+    this.onWarrantyUnitChange();
     modal.classList.add('active');
   },
 
@@ -787,11 +820,25 @@ const App = {
     const name = document.getElementById('product-name').value.trim();
     const price = document.getElementById('product-price').value;
     const duration = document.getElementById('product-duration').value;
-    const warranty = document.getElementById('product-warranty').value;
+    const warrantyUnit = document.getElementById('product-warranty-unit')?.value || 'none';
+    const warrantyRawVal = Number(document.getElementById('product-warranty-value')?.value) || 0;
 
     if (!name || !price || !duration) {
       Utils.showToast('Vui lòng điền đủ thông tin', 'warning');
       return;
+    }
+
+    let warranty = 0;
+    if (warrantyUnit === 'full') {
+      warranty = -1;
+    } else if (warrantyUnit === 'none') {
+      warranty = 0;
+    } else {
+      if (warrantyRawVal <= 0) {
+        Utils.showToast('Vui lòng nhập thời gian bảo hành lớn hơn 0', 'warning');
+        return;
+      }
+      warranty = warrantyRawVal;
     }
 
     const products = DataManager.getProducts();
@@ -806,7 +853,8 @@ const App = {
       products[this.editingProductIndex].name = name;
       products[this.editingProductIndex].price = Number(price);
       products[this.editingProductIndex].duration = Number(duration);
-      products[this.editingProductIndex].warranty = warranty !== '' ? Number(warranty) : 0;
+      products[this.editingProductIndex].warranty = warranty;
+      products[this.editingProductIndex].warrantyUnit = warrantyUnit;
 
       const newLabel = Utils.getProductLabel(products[this.editingProductIndex]);
 
@@ -859,7 +907,8 @@ const App = {
         price: Number(price),
         color: colors[products.length % colors.length],
         duration: Number(duration),
-        warranty: warranty !== '' ? Number(warranty) : 0,
+        warranty,
+        warrantyUnit,
       });
       Utils.showToast(`Đã thêm gói dịch vụ "${name}"`, 'success');
     }
