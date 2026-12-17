@@ -11,6 +11,11 @@ const Renewals = {
       <!-- Toolbar -->
       <div class="toolbar">
         <div class="toolbar-left">
+          <select class="form-control" id="filter-tier-renewals" style="min-width:125px" onchange="Renewals.handleFilterChange()">
+            <option value="">Tất cả loại</option>
+            <option value="pro">💎 AI Pro</option>
+            <option value="plus">⚡ AI Plus</option>
+          </select>
           <select class="form-control" id="filter-product-renewals" style="min-width:160px" onchange="Renewals.handleFilterChange()">
             <option value="">Tất cả gói dịch vụ</option>
             ${products.map(p => { const label = Utils.getProductLabel(p); return `<option value="${label}">${label}</option>`; }).join('')}
@@ -61,6 +66,7 @@ const Renewals = {
     const orders = DataManager.getOrders();
     const products = DataManager.getProducts();
     const daysFilter = parseInt(document.getElementById('filter-days').value);
+    const tierFilter = document.getElementById('filter-tier-renewals')?.value || '';
     const productFilter = document.getElementById('filter-product-renewals').value;
     
     const now = new Date();
@@ -72,6 +78,7 @@ const Renewals = {
     orders.forEach(o => {
       // Only process valid orders with email and date
       if (!o.email || !o.orderDate || o.status !== 'Đã thanh toán') return;
+      if (tierFilter && Utils.getOrderTier(o, products) !== tierFilter) return;
       if (productFilter) {
         const matched = Utils.findProductByLabel(products, o.product);
         const isMatchProd = o.product === productFilter || (matched && (matched.name === productFilter || Utils.getProductLabel(matched) === productFilter));
@@ -140,8 +147,10 @@ const Renewals = {
         statusBadge = `<span class="badge badge-warning">Còn ${o.diffDays} ngày</span>`;
       }
 
-      const productObj = Utils.findProductByLabel(DataManager.getProducts(), o.product);
+      const productsList = DataManager.getProducts();
+      const productObj = Utils.findProductByLabel(productsList, o.product);
       const productLabel = productObj ? Utils.getProductLabel(productObj) : o.product;
+      const orderTier = Utils.getOrderTier(o, productsList);
       const accounts = DataManager.getAccounts();
       const acc = accounts.find(a => a._id === o.accId);
       const accDisplay = acc ? `#${acc.accNumber}` : (o.accNumber ? `#${o.accNumber}` : '—');
@@ -150,7 +159,12 @@ const Renewals = {
         <tr>
           <td><strong>${Utils.escapeHtml(o.email)}</strong></td>
           <td>${Utils.escapeHtml(o.madon)}</td>
-          <td><span class="badge" style="${productObj ? `border:1px solid ${productObj.color}40; color:${productObj.color}; background:${productObj.color}15` : ''}">${Utils.escapeHtml(productLabel)}</span></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+              ${Utils.getTierBadgeHtml(orderTier)}
+              <span class="badge" style="${productObj ? `border:1px solid ${productObj.color}40; color:${productObj.color}; background:${productObj.color}15` : ''}">${Utils.escapeHtml(productLabel)}</span>
+            </div>
+          </td>
           <td>${Utils.formatDate(o.orderDate)}</td>
           <td>${Utils.formatDate(o.expDate)}</td>
           <td><span class="badge badge-blue">${Utils.escapeHtml(accDisplay)}</span></td>

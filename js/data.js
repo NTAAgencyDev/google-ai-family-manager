@@ -278,7 +278,8 @@ const DataManager = {
     const products = JSON.parse(localStorage.getItem(this.KEYS.PRODUCTS) || '[]');
     return products.map(p => ({
       ...p,
-      tier: p.tier === 'plus' ? 'plus' : 'pro',
+      price: Number(p.price) || 0,
+      pricePlus: p.pricePlus !== undefined && p.pricePlus !== '' ? Number(p.pricePlus) : 0,
       duration: p.duration !== undefined ? Number(p.duration) : 1,
       warranty: p.warranty !== undefined ? Number(p.warranty) : 0,
       warrantyUnit: p.warrantyUnit || (Number(p.warranty) === -1 ? 'full' : (Number(p.warranty) > 0 ? 'month' : 'none'))
@@ -348,8 +349,7 @@ const DataManager = {
     let proRevenue = 0;
     let plusRevenue = 0;
     paidOrders.forEach(o => {
-      const prod = Utils.findProductByLabel(products, o.product);
-      const tier = (prod && prod.tier === 'plus') || /plus/i.test(o.product || '') ? 'plus' : 'pro';
+      const tier = Utils.getOrderTier(o, products);
       const netAmt = Math.max(0, (Number(o.price) || 0) - (o.refundStatus === 'refunded' ? (Number(o.refundAmount) || 0) : 0));
       if (tier === 'plus') plusRevenue += netAmt;
       else proRevenue += netAmt;

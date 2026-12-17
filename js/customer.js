@@ -87,8 +87,7 @@ const Customer = {
       if (data.orders.length > 0) {
         html += `<h3 class="section-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#60a5fa" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg> Gói dịch vụ Google AI</h3>`;
         data.orders.forEach(o => {
-          const matchedProd = Utils.findProductByLabel(this.availableProducts || [], o.product);
-          const tier = (matchedProd && matchedProd.tier === 'plus') || /plus/i.test(o.product || '') ? 'plus' : 'pro';
+          const tier = Utils.getOrderTier(o, this.availableProducts || []);
           const tierLabel = tier === 'plus' ? 'Google AI Plus' : 'Google AI Pro';
           const tierBg = tier === 'plus' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(99, 102, 241, 0.18)';
           const tierColor = tier === 'plus' ? '#fbbf24' : '#818cf8';
@@ -223,18 +222,25 @@ const Customer = {
     let validProducts = [];
     
     if (this.availableProducts && this.availableProducts.length > 0) {
-      validProducts = this.availableProducts.filter(p => p.price > 0);
+      const targetOrder = (this._cachedData?.orders || []).find(o => o._id === id);
+      const orderTier = Utils.getOrderTier(targetOrder || { product: currentProduct }, this.availableProducts);
+      validProducts = this.availableProducts.filter(p => Utils.getProductPriceByTier(p, orderTier) > 0);
       if (validProducts.length > 0) {
         optionsHtml = `
         <div style="margin-bottom:16px;">
           <label class="qr-select-label">Chọn gói gia hạn:</label>
           <select class="qr-select" id="select-product-${id}" onchange="Customer.updateQR('${id}', '${madon}')">
-            ${validProducts.map(p => `<option value="${p.price}" ${p.name === currentProduct ? 'selected' : ''}>${Utils.escapeHtml(p.name)} - ${Utils.formatCurrency(p.price)}</option>`).join('')}
+            ${validProducts.map(p => {
+              const pPrice = Utils.getProductPriceByTier(p, orderTier);
+              const label = Utils.getProductLabel(p);
+              const isSel = p.name === currentProduct || label === currentProduct;
+              return `<option value="${pPrice}" ${isSel ? 'selected' : ''}>${Utils.escapeHtml(p.name)} - ${Utils.formatCurrency(pPrice)}</option>`;
+            }).join('')}
           </select>
         </div>
         `;
-        const matched = validProducts.find(p => p.name === currentProduct);
-        if (matched) defaultAmount = matched.price;
+        const matched = Utils.findProductByLabel(validProducts, currentProduct);
+        if (matched) defaultAmount = Utils.getProductPriceByTier(matched, orderTier);
       }
     }
     

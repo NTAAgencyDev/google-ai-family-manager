@@ -501,9 +501,9 @@ const App = {
               <thead>
                 <tr>
                   <th style="width:40px;text-align:center;"></th>
-                  <th>Loại</th>
                   <th>Tên gói</th>
-                  <th>Giá</th>
+                  <th>💎 Giá Pro</th>
+                  <th>⚡ Giá Plus</th>
                   <th>Thời hạn (tháng)</th>
                   <th>Bảo hành</th>
                   <th>Màu</th>
@@ -514,9 +514,9 @@ const App = {
                 ${products.map((p, i) => `
                   <tr class="product-row" draggable="true" data-index="${i}">
                     <td style="text-align:center;"><span class="drag-handle" title="Kéo để sắp xếp thứ tự">⋮⋮</span></td>
-                    <td>${Utils.getTierBadgeHtml(p.tier)}</td>
                     <td><strong>${Utils.escapeHtml(p.name)}</strong></td>
                     <td>${Utils.formatCurrency(p.price)}</td>
+                    <td>${p.pricePlus > 0 ? Utils.formatCurrency(p.pricePlus) : '<span class="text-muted">—</span>'}</td>
                     <td>${p.duration} tháng</td>
                     <td>${Utils.getWarrantyDisplayText(p)}</td>
                     <td><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${p.color};vertical-align:middle"></span></td>
@@ -791,8 +791,8 @@ const App = {
     const modal = document.getElementById('product-modal');
     const title = document.getElementById('product-modal-title');
     const nameInput = document.getElementById('product-name');
-    const tierInput = document.getElementById('product-tier');
     const priceInput = document.getElementById('product-price');
+    const pricePlusInput = document.getElementById('product-price-plus');
     const durationInput = document.getElementById('product-duration');
     const warrantyUnitInput = document.getElementById('product-warranty-unit');
     const warrantyValInput = document.getElementById('product-warranty-value');
@@ -802,17 +802,17 @@ const App = {
       const p = products[index];
       const wInfo = Utils.getProductWarrantyInfo(p);
       title.textContent = 'Sửa thông tin gói dịch vụ';
-      if (tierInput) tierInput.value = p.tier === 'plus' ? 'plus' : 'pro';
       nameInput.value = p.name;
       priceInput.value = p.price;
+      if (pricePlusInput) pricePlusInput.value = p.pricePlus || 0;
       durationInput.value = p.duration;
       warrantyUnitInput.value = wInfo.unit;
       warrantyValInput.value = wInfo.value > 0 ? wInfo.value : '1';
     } else {
       title.textContent = 'Thêm gói dịch vụ mới';
       document.getElementById('product-form').reset();
-      if (tierInput) tierInput.value = 'pro';
       priceInput.value = '40000';
+      if (pricePlusInput) pricePlusInput.value = '0';
       durationInput.value = '1';
       warrantyUnitInput.value = 'none';
       warrantyValInput.value = '1';
@@ -828,9 +828,9 @@ const App = {
   },
 
   saveProduct() {
-    const tier = document.getElementById('product-tier')?.value === 'plus' ? 'plus' : 'pro';
     const name = document.getElementById('product-name').value.trim();
     const price = document.getElementById('product-price').value;
+    const pricePlus = document.getElementById('product-price-plus')?.value || 0;
     const duration = document.getElementById('product-duration').value;
     const warrantyUnit = document.getElementById('product-warranty-unit')?.value || 'none';
     const warrantyRawVal = Number(document.getElementById('product-warranty-value')?.value) || 0;
@@ -862,9 +862,9 @@ const App = {
       const oldLabel = Utils.getProductLabel(oldProduct);
       const isUniqueOldName = products.filter(p => p.name === oldName).length === 1;
 
-      products[this.editingProductIndex].tier = tier;
       products[this.editingProductIndex].name = name;
       products[this.editingProductIndex].price = Number(price);
+      products[this.editingProductIndex].pricePlus = Number(pricePlus) || 0;
       products[this.editingProductIndex].duration = Number(duration);
       products[this.editingProductIndex].warranty = warranty;
       products[this.editingProductIndex].warrantyUnit = warrantyUnit;
@@ -916,9 +916,9 @@ const App = {
       }
       products.push({
         id,
-        tier,
         name: name,
         price: Number(price),
+        pricePlus: Number(pricePlus) || 0,
         color: colors[products.length % colors.length],
         duration: Number(duration),
         warranty,

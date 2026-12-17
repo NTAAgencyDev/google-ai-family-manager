@@ -329,7 +329,7 @@ const Accounts = {
         <label class="form-label">Gói dịch vụ cố định (Tuỳ chọn)</label>
         <select class="form-control" id="f-acc-plan">
           <option value="">— Dùng chung mọi gói —</option>
-          ${products.map(p => { const label = Utils.getProductLabel(p); return `<option value="${label}" ${account.planId === label || account.planId === p.name ? 'selected' : ''}>[${Utils.getTierInfo(p.tier).shortLabel}] ${label} — ${Utils.formatCurrency(p.price)}</option>`; }).join('')}
+          ${products.map(p => { const label = Utils.getProductLabel(p); const plusText = p.pricePlus > 0 ? ` / Plus: ${Utils.formatCurrency(p.pricePlus)}` : ''; return `<option value="${label}" ${account.planId === label || account.planId === p.name ? 'selected' : ''}>${label} — Pro: ${Utils.formatCurrency(p.price)}${plusText}</option>`; }).join('')}
         </select>
         <div class="form-hint">Để trống nếu dùng chung cho các gói cùng loại</div>
       </div>

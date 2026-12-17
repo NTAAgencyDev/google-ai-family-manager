@@ -3,6 +3,7 @@
 // ============================================
 
 const Warranty = {
+  filterTier: '',
   filterProduct: '',
   filterStatus: '',
   searchQuery: '',
@@ -38,6 +39,11 @@ const Warranty = {
       <!-- Toolbar -->
       <div class="toolbar" style="animation-delay: 0.1s;">
         <div class="toolbar-left" style="gap: 8px; flex-wrap: wrap;">
+          <select class="form-control" id="warranty-filter-tier" style="min-width:125px" onchange="Warranty.handleFilterChange()">
+            <option value="">Tất cả loại</option>
+            <option value="pro" ${this.filterTier === 'pro' ? 'selected' : ''}>💎 AI Pro</option>
+            <option value="plus" ${this.filterTier === 'plus' ? 'selected' : ''}>⚡ AI Plus</option>
+          </select>
           <select class="form-control" id="warranty-filter-product" style="min-width:160px" onchange="Warranty.handleFilterChange()">
             <option value="">Tất cả gói dịch vụ</option>
             ${products.map(p => { const label = Utils.getProductLabel(p); return `<option value="${label}" ${this.filterProduct === label || this.filterProduct === p.name ? 'selected' : ''}>${label}</option>`; }).join('')}
@@ -170,9 +176,13 @@ const Warranty = {
 
   _getFilteredItems() {
     let items = this._getAllWarrantyItems();
+    const products = DataManager.getProducts();
+
+    if (this.filterTier) {
+      items = items.filter(i => Utils.getOrderTier(i, products) === this.filterTier);
+    }
 
     if (this.filterProduct) {
-      const products = DataManager.getProducts();
       items = items.filter(i => {
         if (i.product === this.filterProduct) return true;
         const matched = Utils.findProductByLabel(products, i.product);
@@ -224,10 +234,16 @@ const Warranty = {
       const warrantyDuration = item.warrantyDurationText || '—';
       const warrantyExpStr = item.warrantyExpDate ? Utils.formatDate(item.warrantyExpDate) : '—';
 
+      const orderTier = Utils.getOrderTier(item, DataManager.getProducts());
       return `
         <tr>
           <td><strong>${Utils.escapeHtml(item.email)}</strong></td>
-          <td>${Utils.escapeHtml(item.product)}</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+              ${Utils.getTierBadgeHtml(orderTier)}
+              <span>${Utils.escapeHtml(item.product)}</span>
+            </div>
+          </td>
           <td>${Utils.formatDate(item.orderDate)}</td>
           <td>${warrantyDuration}</td>
           <td>${warrantyExpStr}</td>
@@ -238,6 +254,7 @@ const Warranty = {
   },
 
   handleFilterChange() {
+    this.filterTier = document.getElementById('warranty-filter-tier')?.value || '';
     this.filterProduct = document.getElementById('warranty-filter-product')?.value || '';
     this.filterStatus = document.getElementById('warranty-filter-status')?.value || '';
     this._renderTable();

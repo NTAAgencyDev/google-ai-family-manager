@@ -98,6 +98,27 @@ const Utils = {
     return `<span class="badge" style="border:1px solid ${t.color}40;color:${t.color};background:${t.bg};font-size:10.5px;padding:1px 6px;">${text}</span>`;
   },
 
+  getProductPriceByTier(p, tier = 'pro') {
+    if (!p) return 0;
+    if (tier === 'plus') {
+      const plusPrice = Number(p.pricePlus);
+      return plusPrice > 0 ? plusPrice : (Number(p.price) || 0);
+    }
+    return Number(p.price) || 0;
+  },
+
+  getOrderTier(order, products = []) {
+    if (order && (order.tier === 'plus' || order.tier === 'pro')) {
+      return order.tier;
+    }
+    if (order && order.product) {
+      if (/plus/i.test(order.product)) return 'plus';
+      const matched = this.findProductByLabel(products, order.product);
+      if (matched && matched.tier === 'plus') return 'plus';
+    }
+    return 'pro';
+  },
+
   // Normalize warranty info from a product object
   getProductWarrantyInfo(p) {
     if (!p) return { value: 0, unit: 'none' };

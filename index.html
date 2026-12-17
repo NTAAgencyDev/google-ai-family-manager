@@ -173,19 +173,18 @@
       <div class="modal-body">
         <form id="product-form" onsubmit="event.preventDefault()">
           <div class="form-group">
-            <label class="form-label required">Loại dịch vụ</label>
-            <select class="form-control" id="product-tier">
-              <option value="pro">💎 Google AI Pro</option>
-              <option value="plus">⚡ Google AI Plus</option>
-            </select>
-          </div>
-          <div class="form-group">
             <label class="form-label required">Tên gói dịch vụ</label>
             <input type="text" class="form-control" id="product-name" required>
           </div>
-          <div class="form-group">
-            <label class="form-label required">Giá (VNĐ)</label>
-            <input type="number" class="form-control" id="product-price" value="40000" required>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label required">Giá AI Pro (VNĐ)</label>
+              <input type="number" class="form-control" id="product-price" value="40000" min="0" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Giá AI Plus (VNĐ)</label>
+              <input type="number" class="form-control" id="product-price-plus" value="0" min="0" placeholder="0 nếu không bán">
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label required">Thời hạn (Tháng)</label>

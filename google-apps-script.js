@@ -20,10 +20,10 @@
 
 // --- Sheet column headers ---
 const HEADERS = {
-  'Đơn hàng': ['_id', 'madon', 'email', 'product', 'status', 'orderDate', 'price', 'platform', 'accId', 'accNumber', 'note', 'createdAt', 'history', 'refundStatus', 'refundAmount'],
+  'Đơn hàng': ['_id', 'madon', 'email', 'product', 'status', 'orderDate', 'price', 'platform', 'accId', 'accNumber', 'note', 'createdAt', 'history', 'refundStatus', 'refundAmount', 'tier'],
   'Acc mẹ': ['_id', 'accNumber', 'email', 'planId', 'note', 'createdAt', 'status', 'tier'],
   'Nền tảng': ['name'],
-  'Sản phẩm': ['id', 'name', 'price', 'color', 'duration', 'warranty', 'warrantyUnit', 'tier'],
+  'Sản phẩm': ['id', 'name', 'price', 'color', 'duration', 'warranty', 'warrantyUnit', 'pricePlus'],
   'Cài đặt': ['key', 'value']
 };
 
@@ -449,8 +449,12 @@ function handlePay2sWebhook(body) {
       }
       
       const products = getSheetData('Sản phẩm');
-      // Tìm gói dựa theo số tiền vừa nhận, nếu không thấy thì dùng gói cũ
-      let matchedProduct = products.find(p => Number(p.price) === amount);
+      const orderTier = matchedOrder.tier === 'plus' ? 'plus' : 'pro';
+      // Tìm gói dựa theo số tiền vừa nhận theo đúng tier, nếu không thấy thì dùng gói cũ
+      let matchedProduct = products.find(p => Number(orderTier === 'plus' ? p.pricePlus : p.price) === amount);
+      if (!matchedProduct) {
+        matchedProduct = products.find(p => Number(p.price) === amount || Number(p.pricePlus) === amount);
+      }
       if (!matchedProduct) {
          matchedProduct = findProductByLabelGAS(products, matchedOrder.product);
       }

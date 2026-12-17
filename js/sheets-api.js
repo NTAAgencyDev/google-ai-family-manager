@@ -286,6 +286,7 @@ const SheetsAPI = {
           return {
             ...row,
             price: Number(row.price) || 0,
+            tier: row.tier === 'plus' ? 'plus' : (row.tier === 'pro' ? 'pro' : ''),
             history: history,
           };
         });
@@ -322,8 +323,8 @@ const SheetsAPI = {
       if (sheetData['Sản phẩm']) {
         const products = sheetData['Sản phẩm'].map(row => ({
           ...row,
-          tier: row.tier === 'plus' ? 'plus' : 'pro',
           price: Number(row.price) || 0,
+          pricePlus: row.pricePlus !== undefined && row.pricePlus !== '' ? Number(row.pricePlus) : 0,
           duration: Number(row.duration) || 1,
         }));
         if (products.length > 0) DataManager.saveProducts(products);

@@ -336,10 +336,11 @@ const Orders = {
     let order = {
       madon: Utils.generateOrderId(),
       email: '',
+      tier: 'pro',
       product: products[0]?.name || '',
       status: 'Đã thanh toán',
       orderDate: new Date().toISOString().slice(0, 10),
-      price: products[0]?.price || 0,
+      price: Utils.getProductPriceByTier(products[0], 'pro'),
       platform: platforms[0] || '',
       accId: '',
       note: '',
@@ -349,6 +350,7 @@ const Orders = {
       const found = DataManager.getOrders().find(o => o._id === id);
       if (found) {
         order = { ...found };
+        order.tier = Utils.getOrderTier(order, products);
         // Convert date format for input
         if (order.orderDate && order.orderDate.includes('/')) {
           order.orderDate = Utils.formatDateISO(order.orderDate);
@@ -386,14 +388,27 @@ const Orders = {
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">Gói dịch vụ</label>
-          <select class="form-control" id="f-product">
-            ${products.map(p => { const label = Utils.getProductLabel(p); const tShort = Utils.getTierInfo(p.tier).shortLabel; return `<option value="${label}" data-price="${p.price}" data-tier="${p.tier || 'pro'}" ${order.product === label || order.product === p.name ? 'selected' : ''}>[${tShort}] ${label} — ${Utils.formatCurrency(p.price)}</option>`; }).join('')}
+          <label class="form-label">Loại dịch vụ</label>
+          <select class="form-control" id="f-tier">
+            <option value="pro" ${order.tier !== 'plus' ? 'selected' : ''}>💎 Google AI Pro</option>
+            <option value="plus" ${order.tier === 'plus' ? 'selected' : ''}>⚡ Google AI Plus</option>
           </select>
         </div>
         <div class="form-group">
+          <label class="form-label">Gói dịch vụ</label>
+          <select class="form-control" id="f-product">
+            ${products.map(p => { const label = Utils.getProductLabel(p); const pPrice = Utils.getProductPriceByTier(p, order.tier); return `<option value="${label}" data-price="${p.price}" data-price-plus="${p.pricePlus || 0}" ${order.product === label || order.product === p.name ? 'selected' : ''}>${label} — ${Utils.formatCurrency(pPrice)}</option>`; }).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
           <label class="form-label">Giá (VNĐ)</label>
           <input type="number" class="form-control" id="f-price" value="${order.price}" min="0" step="1000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ngày đặt hàng</label>
+          <input type="date" class="form-control" id="f-date" value="${order.orderDate}">
         </div>
       </div>
       <div class="form-row">
@@ -405,32 +420,26 @@ const Orders = {
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Ngày đặt hàng</label>
-          <input type="date" class="form-control" id="f-date" value="${order.orderDate}">
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="form-group">
           <label class="form-label">Nền tảng bán hàng</label>
           <select class="form-control" id="f-platform">
             ${platforms.map(p => `<option value="${p}" ${order.platform === p ? 'selected' : ''}>${p}</option>`).join('')}
           </select>
         </div>
-        <div class="form-group">
-          <label class="form-label">Gán vào Tài khoản Quản lý</label>
-          <select class="form-control" id="f-acc">
-            <option value="">— Chưa gán —</option>
-            ${accountOptions.map(a => {
-              const slots = DataManager.getAccountSlotCount(a._id);
-              const isLostPro = a.status === 'lost_pro';
-              const isCurrent = order.accId === a._id;
-              const disabledAttr = isLostPro && !isCurrent ? 'disabled' : '';
-              const statusTag = isLostPro ? ' [MẤT GÓI]' : '';
-              const tShort = Utils.getTierInfo(a.tier).shortLabel;
-              return `<option value="${a._id}" data-plan="${a.planId || ''}" data-tier="${a.tier || 'pro'}" ${isCurrent ? 'selected' : ''} ${disabledAttr}>#${a.accNumber} [${tShort}] - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)${statusTag}</option>`;
-            }).join('')}
-          </select>
-        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Gán vào Tài khoản Quản lý</label>
+        <select class="form-control" id="f-acc">
+          <option value="">— Chưa gán —</option>
+          ${accountOptions.filter(a => (a.tier === 'plus' ? 'plus' : 'pro') === order.tier || a._id === order.accId).map(a => {
+            const slots = DataManager.getAccountSlotCount(a._id);
+            const isLostPro = a.status === 'lost_pro';
+            const isCurrent = order.accId === a._id;
+            const disabledAttr = isLostPro && !isCurrent ? 'disabled' : '';
+            const statusTag = isLostPro ? ' [MẤT GÓI]' : '';
+            const tShort = Utils.getTierInfo(a.tier).shortLabel;
+            return `<option value="${a._id}" data-plan="${a.planId || ''}" data-tier="${a.tier || 'pro'}" ${isCurrent ? 'selected' : ''} ${disabledAttr}>#${a.accNumber} [${tShort}] - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)${statusTag}</option>`;
+          }).join('')}
+        </select>
       </div>
       <div class="form-group">
         <label class="form-label">Ghi chú</label>
@@ -478,6 +487,13 @@ const Orders = {
             </div>
           </div>
           <div class="bulk-card-body">
+            <div class="form-group">
+              <label class="form-label">Loại dịch vụ mặc định</label>
+              <select class="form-control" id="b-tier">
+                <option value="pro" selected>💎 Google AI Pro</option>
+                <option value="plus">⚡ Google AI Plus</option>
+              </select>
+            </div>
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">Ngày đặt mặc định</label>
@@ -537,26 +553,27 @@ const Orders = {
       ` : ''}
     `;
 
+    const tierSelect = document.getElementById('f-tier');
     const productSelect = document.getElementById('f-product');
     const accSelect = document.getElementById('f-acc');
     const priceInput = document.getElementById('f-price');
 
-    // Auto-fill price when product changes
-    productSelect.addEventListener('change', function () {
-      const selected = this.options[this.selectedIndex];
-      const price = selected.getAttribute('data-price');
-      const selectedTier = selected.getAttribute('data-tier') || 'pro';
-      if (price) priceInput.value = price;
+    const refreshSingleProductLabels = (tier) => {
+      Array.from(productSelect.options).forEach((opt, idx) => {
+        const prod = products[idx];
+        if (!prod) return;
+        const label = Utils.getProductLabel(prod);
+        const pPrice = Utils.getProductPriceByTier(prod, tier);
+        opt.textContent = `${label} — ${Utils.formatCurrency(pPrice)}`;
+      });
+    };
 
-      // Filter accounts to show only matching tier & plan (+ unassigned)
-      const selectedProduct = this.value;
+    const refreshSingleAccounts = (tier, selectedProduct) => {
       const currentAccValue = accSelect.value;
-      
-      // Re-render account options
       const filteredAccounts = accountOptions.filter(a => {
         const accTier = a.tier === 'plus' ? 'plus' : 'pro';
-        if (accTier !== selectedTier && a._id !== currentAccValue) return false;
-        return !a.planId || a.planId === selectedProduct;
+        if (accTier !== tier && a._id !== currentAccValue) return false;
+        return (!a.planId || a.planId === selectedProduct) || a._id === currentAccValue;
       });
       accSelect.innerHTML = '<option value="">— Chưa gán —</option>' +
         filteredAccounts.map(a => {
@@ -568,28 +585,55 @@ const Orders = {
           const tShort = Utils.getTierInfo(a.tier).shortLabel;
           return `<option value="${a._id}" data-plan="${a.planId || ''}" data-tier="${a.tier || 'pro'}" ${isCurrent ? 'selected' : ''} ${disabledAttr}>#${a.accNumber} [${tShort}] - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)${statusTag}</option>`;
         }).join('');
+    };
+
+    const updateSinglePriceFromSelection = () => {
+      const tier = tierSelect ? tierSelect.value : 'pro';
+      const selectedProd = Utils.findProductByLabel(products, productSelect.value);
+      if (selectedProd) {
+        priceInput.value = Utils.getProductPriceByTier(selectedProd, tier);
+      }
+    };
+
+    if (tierSelect) {
+      tierSelect.addEventListener('change', function () {
+        const tier = this.value;
+        refreshSingleProductLabels(tier);
+        updateSinglePriceFromSelection();
+        refreshSingleAccounts(tier, productSelect.value);
+      });
+    }
+
+    // Auto-fill price when product changes
+    productSelect.addEventListener('change', function () {
+      updateSinglePriceFromSelection();
+      const tier = tierSelect ? tierSelect.value : 'pro';
+      refreshSingleAccounts(tier, this.value);
     });
 
-    // When account changes → auto-set product to match account's plan
+    // When account changes → auto-sync tier & product if needed
     accSelect.addEventListener('change', function () {
       const selected = this.options[this.selectedIndex];
       const plan = selected ? selected.getAttribute('data-plan') : '';
-      
+      const accTier = selected ? selected.getAttribute('data-tier') : '';
+
+      if (accTier && tierSelect && tierSelect.value !== accTier) {
+        tierSelect.value = accTier;
+        refreshSingleProductLabels(accTier);
+        updateSinglePriceFromSelection();
+      }
+
       if (plan) {
-        // Set product to match account's plan
         for (let i = 0; i < productSelect.options.length; i++) {
           if (productSelect.options[i].value === plan) {
             productSelect.selectedIndex = i;
             productSelect.disabled = true;
-            // Update price
-            const price = productSelect.options[i].getAttribute('data-price');
-            if (price) priceInput.value = price;
+            updateSinglePriceFromSelection();
             break;
           }
         }
         Utils.showToast(`Gói tự động chọn: ${plan} (theo TK Quản lý)`, 'info');
       } else {
-        // Unlock product selection if "Chưa gán"
         productSelect.disabled = false;
       }
     });
@@ -706,10 +750,11 @@ const Orders = {
     const defaultAccId = opts.accId !== undefined ? opts.accId : (document.getElementById('b-acc')?.value || '');
 
     const selectedAcc = sortedAccounts.find(a => a._id === defaultAccId);
+    const defaultTier = opts.tier || (selectedAcc ? (selectedAcc.tier === 'plus' ? 'plus' : 'pro') : (document.getElementById('b-tier')?.value || 'pro'));
     const lockedPlan = selectedAcc && selectedAcc.planId ? selectedAcc.planId : '';
     const defaultProduct = lockedPlan || opts.product || Utils.getProductLabel(products[0]);
     const matchedProd = Utils.findProductByLabel(products, defaultProduct) || products[0];
-    const defaultPrice = opts.price !== undefined ? opts.price : (matchedProd ? matchedProd.price : 0);
+    const defaultPrice = opts.price !== undefined ? opts.price : Utils.getProductPriceByTier(matchedProd, defaultTier);
 
     const idx = container.children.length + 1;
     const card = document.createElement('div');
@@ -740,18 +785,31 @@ const Orders = {
         </div>
         <div class="form-row">
           <div class="form-group">
+            <label class="form-label">Loại dịch vụ</label>
+            <select class="form-control b-row-tier" onchange="Orders.onBulkRowTierChange(this)">
+              <option value="pro" ${defaultTier !== 'plus' ? 'selected' : ''}>💎 Google AI Pro</option>
+              <option value="plus" ${defaultTier === 'plus' ? 'selected' : ''}>⚡ Google AI Plus</option>
+            </select>
+          </div>
+          <div class="form-group">
             <label class="form-label">Gói dịch vụ</label>
             <select class="form-control b-row-product" onchange="Orders.onBulkRowProductChange(this)" ${lockedPlan ? 'disabled' : ''}>
               ${products.map(p => {
                 const label = Utils.getProductLabel(p);
-                const tShort = Utils.getTierInfo(p.tier).shortLabel;
-                return `<option value="${label}" data-price="${p.price}" data-tier="${p.tier || 'pro'}" ${defaultProduct === label ? 'selected' : ''}>[${tShort}] ${label} — ${Utils.formatCurrency(p.price)}</option>`;
+                const pPrice = Utils.getProductPriceByTier(p, defaultTier);
+                return `<option value="${label}" data-price="${p.price}" data-price-plus="${p.pricePlus || 0}" ${defaultProduct === label ? 'selected' : ''}>${label} — ${Utils.formatCurrency(pPrice)}</option>`;
               }).join('')}
             </select>
           </div>
+        </div>
+        <div class="form-row">
           <div class="form-group">
             <label class="form-label">Giá (VNĐ)</label>
             <input type="number" class="form-control b-row-price" value="${defaultPrice}" min="0" step="1000" oninput="Orders.onBulkCardFieldChange(this)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ngày đặt hàng</label>
+            <input type="date" class="form-control b-row-date" value="${Utils.escapeHtml(defaultDate)}" onchange="Orders.onBulkCardFieldChange(this)">
           </div>
         </div>
         <div class="form-row">
@@ -763,18 +821,14 @@ const Orders = {
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">Ngày đặt hàng</label>
-            <input type="date" class="form-control b-row-date" value="${Utils.escapeHtml(defaultDate)}" onchange="Orders.onBulkCardFieldChange(this)">
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
             <label class="form-label">Nền tảng bán hàng</label>
             <select class="form-control b-row-platform" onchange="Orders.onBulkCardFieldChange(this)">
               ${platforms.map(p => `<option value="${Utils.escapeHtml(p)}" ${defaultPlatform === p ? 'selected' : ''}>${Utils.escapeHtml(p)}</option>`).join('')}
             </select>
           </div>
-          <div class="form-group">
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div class="form-group" style="margin-bottom:0;">
             <label class="form-label">Gán vào Tài khoản Quản lý</label>
             <select class="form-control b-row-acc" onchange="Orders.onBulkRowAccChange(this)">
               <option value="">— Chưa gán —</option>
@@ -785,10 +839,10 @@ const Orders = {
               }).join('')}
             </select>
           </div>
-        </div>
-        <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label">Ghi chú</label>
-          <input type="text" class="form-control b-note" value="${Utils.escapeHtml(opts.note || '')}" placeholder="Ghi chú riêng cho đơn này...">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Ghi chú</label>
+            <input type="text" class="form-control b-note" value="${Utils.escapeHtml(opts.note || '')}" placeholder="Ghi chú riêng cho đơn này...">
+          </div>
         </div>
       </div>
     `;
@@ -822,6 +876,7 @@ const Orders = {
   updateBulkCardSummary(card) {
     if (!card) return;
     const email = card.querySelector('.b-email')?.value.trim() || '';
+    const tier = card.querySelector('.b-row-tier')?.value || 'pro';
     const product = card.querySelector('.b-row-product')?.value || '';
     const price = Number(card.querySelector('.b-row-price')?.value) || 0;
     const platform = card.querySelector('.b-row-platform')?.value || '';
@@ -839,6 +894,7 @@ const Orders = {
     const metaEl = card.querySelector('.bulk-card-meta');
     if (metaEl) {
       metaEl.innerHTML = `
+        ${Utils.getTierBadgeHtml(tier)}
         <span class="badge badge-purple" style="font-size:10.5px;padding:2px 7px;">${Utils.escapeHtml(product)}</span>
         <span style="font-size:11px;font-weight:600;color:var(--success);">${Utils.formatCurrency(price)}</span>
         ${accNum ? `<span class="badge badge-blue" style="font-size:10.5px;padding:2px 7px;">#${Utils.escapeHtml(accNum)}</span>` : ''}
@@ -853,6 +909,7 @@ const Orders = {
     this.addBulkRow({
       email: '',
       madon: '',
+      tier: card.querySelector('.b-row-tier')?.value,
       product: card.querySelector('.b-row-product')?.value,
       price: Number(card.querySelector('.b-row-price')?.value) || 0,
       status: card.querySelector('.b-row-status')?.value,
@@ -866,12 +923,18 @@ const Orders = {
   applyDefaultsToAllRows() {
     const container = document.getElementById('b-cards-container');
     if (!container) return;
+    const defaultTier = document.getElementById('b-tier')?.value || 'pro';
     const defaultDate = document.getElementById('b-date')?.value || '';
     const defaultStatus = document.getElementById('b-status')?.value || 'Đã thanh toán';
     const defaultPlatform = document.getElementById('b-platform')?.value || '';
     const defaultAccId = document.getElementById('b-acc')?.value || '';
 
     Array.from(container.querySelectorAll('.bulk-card')).forEach(card => {
+      const tierSel = card.querySelector('.b-row-tier');
+      if (tierSel) {
+        tierSel.value = defaultTier;
+        this.onBulkRowTierChange(tierSel);
+      }
       if (defaultDate) card.querySelector('.b-row-date').value = defaultDate;
       card.querySelector('.b-row-status').value = defaultStatus;
       if (defaultPlatform) card.querySelector('.b-row-platform').value = defaultPlatform;
@@ -886,11 +949,37 @@ const Orders = {
     Utils.showToast('Đã áp dụng giá trị mặc định xuống tất cả thẻ', 'info');
   },
 
+  onBulkRowTierChange(selectEl) {
+    const card = selectEl.closest('.bulk-card');
+    if (!card) return;
+    const tier = selectEl.value || 'pro';
+    const prodSelect = card.querySelector('.b-row-product');
+    if (prodSelect) {
+      const products = DataManager.getProducts();
+      Array.from(prodSelect.options).forEach((opt, idx) => {
+        const prod = products[idx];
+        if (!prod) return;
+        const label = Utils.getProductLabel(prod);
+        const pPrice = Utils.getProductPriceByTier(prod, tier);
+        opt.textContent = `${label} — ${Utils.formatCurrency(pPrice)}`;
+      });
+      this.onBulkRowProductChange(prodSelect);
+    } else {
+      this.updateBulkCardSummary(card);
+    }
+  },
+
   onBulkRowAccChange(selectEl) {
     const card = selectEl.closest('.bulk-card');
     if (!card) return;
     const opt = selectEl.options[selectEl.selectedIndex];
     const plan = opt ? opt.getAttribute('data-plan') : '';
+    const accTier = opt ? opt.getAttribute('data-tier') : '';
+    const tierSelect = card.querySelector('.b-row-tier');
+    if (accTier && tierSelect && tierSelect.value !== accTier) {
+      tierSelect.value = accTier;
+      this.onBulkRowTierChange(tierSelect);
+    }
     const prodSelect = card.querySelector('.b-row-product');
     if (prodSelect) {
       if (plan) {
@@ -908,9 +997,12 @@ const Orders = {
   onBulkRowProductChange(selectEl) {
     const card = selectEl.closest('.bulk-card');
     const priceInput = card ? card.querySelector('.b-row-price') : null;
+    const tier = card ? (card.querySelector('.b-row-tier')?.value || 'pro') : 'pro';
     const opt = selectEl.options[selectEl.selectedIndex];
-    const price = opt ? opt.getAttribute('data-price') : null;
-    if (priceInput && price !== null) {
+    const price = tier === 'plus'
+      ? (Number(opt?.getAttribute('data-price-plus')) > 0 ? opt.getAttribute('data-price-plus') : opt?.getAttribute('data-price'))
+      : opt?.getAttribute('data-price');
+    if (priceInput && price !== null && price !== undefined) {
       priceInput.value = price;
     }
     this.updateBulkCardSummary(card);
@@ -1129,6 +1221,7 @@ const Orders = {
         const email = card.querySelector('.b-email')?.value.trim() || '';
         if (!email) return;
         const madon = card.querySelector('.b-madon')?.value.trim() || '';
+        const tier = card.querySelector('.b-row-tier')?.value === 'plus' ? 'plus' : 'pro';
         const product = card.querySelector('.b-row-product')?.value || Utils.getProductLabel(DataManager.getProducts()[0]);
         const price = Number(card.querySelector('.b-row-price')?.value) || 0;
         const status = card.querySelector('.b-row-status')?.value || 'Đã thanh toán';
@@ -1147,6 +1240,7 @@ const Orders = {
         newOrders.push({
           madon,
           email,
+          tier,
           product,
           status,
           orderDate,
@@ -1183,6 +1277,7 @@ const Orders = {
     const data = {
       madon: document.getElementById('f-madon').value.trim(),
       email: document.getElementById('f-email').value.trim(),
+      tier: document.getElementById('f-tier')?.value === 'plus' ? 'plus' : 'pro',
       product: document.getElementById('f-product').value,
       status: document.getElementById('f-status').value,
       orderDate: document.getElementById('f-date').value,
@@ -1294,7 +1389,9 @@ const Orders = {
         newStartDate = new Date(now);
       }
 
-      const newPrice = (Number(order.price) || 0) + (Number(product.price) || 0);
+      const orderTier = Utils.getOrderTier(order, products);
+      const renewPrice = Utils.getProductPriceByTier(product, orderTier);
+      const newPrice = (Number(order.price) || 0) + renewPrice;
 
       const history = order.history || [];
       // Initialize if empty
@@ -1311,7 +1408,7 @@ const Orders = {
       history.push({
         type: 'renew',
         date: Utils.formatDateISO(new Date()),
-        price: Number(product.price) || 0,
+        price: renewPrice,
         product: product.name
       });
 
