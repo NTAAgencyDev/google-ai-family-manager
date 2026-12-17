@@ -93,10 +93,14 @@
           <h1 class="page-title" id="page-title">📊 Tổng quan</h1>
         </div>
         <div class="top-bar-right">
-          <div class="search-box">
+          <div class="search-box" onclick="App.openCommandPalette()" title="Tìm kiếm nhanh (Ctrl + K)">
             <span class="search-icon">🔍</span>
-            <input type="text" placeholder="Tìm kiếm đơn hàng..." id="global-search">
+            <input type="text" placeholder="Tìm đơn hàng, email, TK..." id="global-search" readonly style="cursor:pointer;">
+            <kbd class="search-kbd">Ctrl K</kbd>
           </div>
+          <button id="mobile-search-btn" class="btn-icon mobile-only-btn" onclick="App.openCommandPalette()" title="Tìm kiếm nhanh">
+            🔍
+          </button>
           <button id="theme-toggle" class="btn-icon" onclick="App.toggleTheme()" style="font-size: 18px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); cursor: pointer;" title="Chuyển chế độ Sáng/Tối">
             🌙
           </button>
@@ -236,6 +240,23 @@
       <div class="modal-footer">
         <button class="btn btn-secondary btn-confirm-no">Huỷ</button>
         <button class="btn btn-danger btn-confirm-yes">Xác nhận xoá</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Command Palette (Ctrl + K) -->
+  <div class="modal-overlay cmd-palette-overlay" id="cmd-palette-modal">
+    <div class="cmd-palette glass-panel" onclick="event.stopPropagation()">
+      <div class="cmd-palette-header">
+        <span class="cmd-palette-icon">🔍</span>
+        <input type="text" id="cmd-palette-input" class="cmd-palette-input" placeholder="Tìm email khách, mã đơn hàng, email TK quản lý, hoặc trang..." autocomplete="off">
+        <kbd class="cmd-esc-kbd" onclick="App.closeCommandPalette()">ESC</kbd>
+      </div>
+      <div class="cmd-palette-results" id="cmd-palette-results"></div>
+      <div class="cmd-palette-footer">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> Di chuyển</span>
+        <span><kbd>Enter</kbd> Mở mục</span>
+        <span><kbd>Esc</kbd> Đóng</span>
       </div>
     </div>
   </div>

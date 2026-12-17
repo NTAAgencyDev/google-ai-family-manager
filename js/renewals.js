@@ -157,19 +157,19 @@ const Renewals = {
 
       return `
         <tr>
-          <td><strong>${Utils.escapeHtml(o.email)}</strong></td>
-          <td>${Utils.escapeHtml(o.madon)}</td>
-          <td>
+          <td data-label="Email"><strong>${Utils.escapeHtml(o.email)}</strong></td>
+          <td data-label="Mã ĐH">${Utils.escapeHtml(o.madon)}</td>
+          <td data-label="Gói dịch vụ">
             <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
               ${Utils.getTierBadgeHtml(orderTier)}
               <span class="badge" style="${productObj ? `border:1px solid ${productObj.color}40; color:${productObj.color}; background:${productObj.color}15` : ''}">${Utils.escapeHtml(productLabel)}</span>
             </div>
           </td>
-          <td>${Utils.formatDate(o.orderDate)}</td>
-          <td>${Utils.formatDate(o.expDate)}</td>
-          <td><span class="badge badge-blue">${Utils.escapeHtml(accDisplay)}</span></td>
-          <td>${statusBadge}</td>
-          <td>
+          <td data-label="Ngày đặt">${Utils.formatDate(o.orderDate)}</td>
+          <td data-label="Hết hạn">${Utils.formatDate(o.expDate)}</td>
+          <td data-label="TK Quản lý"><span class="badge badge-blue">${Utils.escapeHtml(accDisplay)}</span></td>
+          <td data-label="Trạng thái">${statusBadge}</td>
+          <td data-label="Thao tác" class="td-actions">
             <div style="display:flex;gap:4px">
               <button class="btn-icon" title="Gia hạn 1-Click" onclick="Renewals.quickRenew('${o._id}')">⚡</button>
               <button class="btn-icon danger" title="Gỡ khỏi Family & Xoá đơn hàng" onclick="Renewals.unassignAccount('${o._id}')">🗑️</button>

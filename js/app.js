@@ -149,6 +149,10 @@ const App = {
       SheetsAPI._updateSyncUI('idle');
       return;
     }
+    const hasCached = DataManager.getOrders().length > 0 || DataManager.getAccounts().length > 0;
+    if (!hasCached) {
+      this._showSkeleton(this.currentPage);
+    }
     try {
       SheetsAPI._updateSyncUI('syncing');
       await SheetsAPI.fullPull();
@@ -172,6 +176,30 @@ const App = {
         return;
       }
       SheetsAPI._updateSyncUI('error');
+      if (!hasCached) this._renderPage(this.currentPage);
+    }
+  },
+
+  _showSkeleton(page) {
+    const target = document.getElementById(`page-${page}`);
+    if (!target) return;
+    if (page === 'dashboard') {
+      target.innerHTML = `
+        <div class="stats-grid">
+          ${Array(5).fill('<div class="stat-card glass-panel"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-value"></div><div class="skeleton skeleton-line"></div></div>').join('')}
+        </div>
+        <div class="dashboard-charts">
+          <div class="card glass-panel"><div class="card-body"><div class="skeleton skeleton-chart"></div></div></div>
+          <div class="card glass-panel"><div class="card-body"><div class="skeleton skeleton-chart"></div></div></div>
+        </div>
+      `;
+    } else {
+      target.innerHTML = `
+        <div class="card glass-panel" style="padding:20px;">
+          <div class="skeleton skeleton-title" style="width:240px;margin-bottom:18px;"></div>
+          ${Array(6).fill('<div class="skeleton skeleton-row"></div>').join('')}
+        </div>
+      `;
     }
   },
 
@@ -210,7 +238,7 @@ const App = {
     document.getElementById('page-title').textContent = titles[page] || '';
     const globalSearch = document.getElementById('global-search');
     if (globalSearch) {
-      globalSearch.placeholder = 'Tìm kiếm đơn hàng...';
+      globalSearch.placeholder = 'Tìm đơn hàng, email, TK...';
     }
 
     // Render page
@@ -302,8 +330,18 @@ const App = {
       });
     });
 
-    // ESC key closes modals
+    // ESC key closes modals & Ctrl+K opens Command Palette
     document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const cmdModal = document.getElementById('cmd-palette-modal');
+        if (cmdModal && cmdModal.classList.contains('active')) {
+          this.closeCommandPalette();
+        } else {
+          this.openCommandPalette();
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         document.querySelectorAll('.modal-overlay.active').forEach(m => {
           m.classList.remove('active');
@@ -311,24 +349,177 @@ const App = {
       }
     });
 
-    // Global search
-    const globalSearch = document.getElementById('global-search');
-    if (globalSearch) {
-      globalSearch.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          const q = globalSearch.value.trim();
-          if (q) {
-            this.navigate('orders');
-            setTimeout(() => {
-              const orderSearch = document.getElementById('order-search');
-              if (orderSearch) {
-                orderSearch.value = q;
-                orderSearch.dispatchEvent(new Event('input'));
-              }
-            }, 100);
+    // Command Palette input & keyboard navigation
+    const cmdInput = document.getElementById('cmd-palette-input');
+    if (cmdInput) {
+      cmdInput.addEventListener('input', () => {
+        this._cmdSelectedIdx = 0;
+        this._renderCommandResults(cmdInput.value);
+      });
+      cmdInput.addEventListener('keydown', (e) => {
+        const items = this._cmdItems || [];
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (items.length > 0) {
+            this._cmdSelectedIdx = (this._cmdSelectedIdx + 1) % items.length;
+            this._highlightCommandItem();
+          }
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (items.length > 0) {
+            this._cmdSelectedIdx = (this._cmdSelectedIdx - 1 + items.length) % items.length;
+            this._highlightCommandItem();
+          }
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (items.length > 0) {
+            this._executeCommandItem(this._cmdSelectedIdx || 0);
           }
         }
       });
+    }
+  },
+
+  _cmdItems: [],
+  _cmdSelectedIdx: 0,
+
+  openCommandPalette() {
+    const modal = document.getElementById('cmd-palette-modal');
+    const input = document.getElementById('cmd-palette-input');
+    if (!modal || !input) return;
+    modal.classList.add('active');
+    input.value = '';
+    this._cmdSelectedIdx = 0;
+    this._renderCommandResults('');
+    setTimeout(() => input.focus(), 40);
+  },
+
+  closeCommandPalette() {
+    const modal = document.getElementById('cmd-palette-modal');
+    if (modal) modal.classList.remove('active');
+  },
+
+  _renderCommandResults(rawQuery) {
+    const container = document.getElementById('cmd-palette-results');
+    if (!container) return;
+    const q = (rawQuery || '').trim().toLowerCase();
+    const items = [];
+
+    const navPages = [
+      { type: 'page', page: 'dashboard', icon: '📊', title: 'Tổng quan', sub: 'Xem thống kê doanh thu & slot' },
+      { type: 'page', page: 'orders', icon: '📋', title: 'Quản lý đơn hàng', sub: 'Danh sách & thêm đơn hàng' },
+      { type: 'page', page: 'accounts', icon: '👤', title: 'Tài khoản Quản lý', sub: 'Quản lý Acc mẹ & slot Family' },
+      { type: 'page', page: 'renewals', icon: '⏳', title: 'Quản lý gia hạn', sub: 'Đơn sắp hết hạn & quá hạn' },
+      { type: 'page', page: 'warranty', icon: '🛡️', title: 'Quản lý bảo hành', sub: 'Theo dõi thời hạn bảo hành' },
+      { type: 'page', page: 'settings', icon: '⚙️', title: 'Cài đặt', sub: 'Gói dịch vụ, nền tảng & Google Sheets' },
+    ];
+
+    if (!q) {
+      navPages.forEach(p => items.push(p));
+    } else {
+      // 1. Matching Orders
+      const orders = DataManager.getOrders();
+      const matchedOrders = orders.filter(o =>
+        (o.email || '').toLowerCase().includes(q) ||
+        (o.madon || '').toLowerCase().includes(q) ||
+        (o.platform || '').toLowerCase().includes(q) ||
+        (o.note || '').toLowerCase().includes(q)
+      ).slice(0, 8);
+
+      matchedOrders.forEach(o => {
+        const tier = Utils.getOrderTier(o, DataManager.getProducts());
+        const tierIcon = tier === 'plus' ? '⚡' : '💎';
+        items.push({
+          type: 'order',
+          query: o.madon || o.email,
+          icon: '📋',
+          title: `${o.email || '(Không có email)'}${o.madon ? ` • ${o.madon}` : ''}`,
+          sub: `${tierIcon} ${o.product || ''} • ${Utils.formatCurrency(o.price)} • ${o.status || ''}`,
+          badge: 'Đơn hàng'
+        });
+      });
+
+      // 2. Matching Accounts
+      const accounts = DataManager.getAccounts();
+      const matchedAccs = accounts.filter(a =>
+        (a.email || '').toLowerCase().includes(q) ||
+        (`#${a.accNumber}`).includes(q) ||
+        (a.note || '').toLowerCase().includes(q)
+      ).slice(0, 6);
+
+      matchedAccs.forEach(a => {
+        const used = DataManager.getAccountSlotCount(a._id);
+        const tierIcon = a.tier === 'plus' ? '⚡ Plus' : '💎 Pro';
+        items.push({
+          type: 'account',
+          email: a.email,
+          icon: '👤',
+          title: `#${a.accNumber} — ${a.email}`,
+          sub: `${tierIcon} • ${used}/5 slot${a.status === 'lost_pro' ? ' • 🔴 Mất gói' : ''}`,
+          badge: 'TK Quản lý'
+        });
+      });
+
+      // 3. Matching Pages
+      navPages.forEach(p => {
+        if (p.title.toLowerCase().includes(q) || p.sub.toLowerCase().includes(q)) {
+          items.push(p);
+        }
+      });
+    }
+
+    this._cmdItems = items;
+    if (items.length === 0) {
+      container.innerHTML = `<div class="cmd-empty">Không tìm thấy kết quả phù hợp cho "<strong>${Utils.escapeHtml(rawQuery)}</strong>"</div>`;
+      return;
+    }
+
+    container.innerHTML = items.map((item, idx) => `
+      <div class="cmd-item ${idx === this._cmdSelectedIdx ? 'active' : ''}" data-cmd-idx="${idx}" onclick="App._executeCommandItem(${idx})" onmouseenter="App._cmdSelectedIdx=${idx};App._highlightCommandItem()">
+        <span class="cmd-item-icon">${item.icon}</span>
+        <div class="cmd-item-body">
+          <div class="cmd-item-title">${Utils.escapeHtml(item.title)}</div>
+          <div class="cmd-item-sub">${Utils.escapeHtml(item.sub)}</div>
+        </div>
+        ${item.badge ? `<span class="cmd-item-badge">${Utils.escapeHtml(item.badge)}</span>` : ''}
+      </div>
+    `).join('');
+  },
+
+  _highlightCommandItem() {
+    document.querySelectorAll('#cmd-palette-results .cmd-item').forEach((el, idx) => {
+      el.classList.toggle('active', idx === this._cmdSelectedIdx);
+      if (idx === this._cmdSelectedIdx) {
+        el.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  },
+
+  _executeCommandItem(idx) {
+    const item = (this._cmdItems || [])[idx];
+    if (!item) return;
+    this.closeCommandPalette();
+
+    if (item.type === 'page') {
+      this.navigate(item.page);
+    } else if (item.type === 'order') {
+      this.navigate('orders');
+      setTimeout(() => {
+        const orderSearch = document.getElementById('order-search');
+        if (orderSearch) {
+          orderSearch.value = item.query || '';
+          orderSearch.dispatchEvent(new Event('input'));
+        }
+      }, 80);
+    } else if (item.type === 'account') {
+      this.navigate('accounts');
+      setTimeout(() => {
+        const accSearch = document.getElementById('acc-search');
+        if (accSearch) {
+          accSearch.value = item.email || '';
+          accSearch.dispatchEvent(new Event('input'));
+        }
+      }, 80);
     }
   },
 

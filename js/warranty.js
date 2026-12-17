@@ -237,17 +237,17 @@ const Warranty = {
       const orderTier = Utils.getOrderTier(item, DataManager.getProducts());
       return `
         <tr>
-          <td><strong>${Utils.escapeHtml(item.email)}</strong></td>
-          <td>
+          <td data-label="Email"><strong>${Utils.escapeHtml(item.email)}</strong></td>
+          <td data-label="Gói dịch vụ">
             <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
               ${Utils.getTierBadgeHtml(orderTier)}
               <span>${Utils.escapeHtml(item.product)}</span>
             </div>
           </td>
-          <td>${Utils.formatDate(item.orderDate)}</td>
-          <td>${warrantyDuration}</td>
-          <td>${warrantyExpStr}</td>
-          <td>${statusBadge}</td>
+          <td data-label="Ngày đặt">${Utils.formatDate(item.orderDate)}</td>
+          <td data-label="Thời hạn BH">${warrantyDuration}</td>
+          <td data-label="Hết hạn BH">${warrantyExpStr}</td>
+          <td data-label="Trạng thái">${statusBadge}</td>
         </tr>
       `;
     }).join('');

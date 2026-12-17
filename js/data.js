@@ -321,11 +321,42 @@ const DataManager = {
 
   // STATS
   // ==========================================
-  getStats() {
-    const orders = this.getOrders();
+  getStats(dateRange = 'all') {
+    const allOrders = this.getOrders();
     const accounts = this.getAccounts();
     const products = this.getProducts();
+
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+
+    let rangeStart = null;
+    let rangeEnd = null;
+    if (dateRange === 'today') {
+      rangeStart = new Date(now);
+      rangeEnd = new Date(now);
+      rangeEnd.setHours(23, 59, 59, 999);
+    } else if (dateRange === '7days') {
+      rangeStart = new Date(now);
+      rangeStart.setDate(rangeStart.getDate() - 6);
+      rangeEnd = new Date(now);
+      rangeEnd.setHours(23, 59, 59, 999);
+    } else if (dateRange === 'this_month') {
+      rangeStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      rangeEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    } else if (dateRange === 'last_month') {
+      rangeStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      rangeEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+    }
+
+    const orders = rangeStart
+      ? allOrders.filter(o => {
+          const d = Utils.parseVietnameseDate(o.orderDate);
+          return d && !isNaN(d) && d >= rangeStart && d <= rangeEnd;
+        })
+      : allOrders;
+
     const paidOrders = orders.filter(o => o.status === 'Đã thanh toán');
+    const allPaidOrders = allOrders.filter(o => o.status === 'Đã thanh toán');
 
     const grossRevenue = paidOrders.reduce((sum, o) => sum + (Number(o.price) || 0), 0);
     const refundedOrders = orders.filter(o => o.refundStatus === 'refunded');
@@ -355,10 +386,8 @@ const DataManager = {
       else proRevenue += netAmt;
     });
 
-    // Revenue by month (last 6 months)
+    // Revenue by month (last 6 months - always computed across all paid orders)
     const monthlyRevenue = {};
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getMonth() + 1}/${d.getFullYear()}`;
@@ -372,7 +401,7 @@ const DataManager = {
     let expiringIn7Days = 0;
     let expiredCount = 0;
 
-    paidOrders.forEach(o => {
+    allPaidOrders.forEach(o => {
       const d = Utils.parseVietnameseDate(o.orderDate);
       if (d && !isNaN(d)) {
         const key = `${d.getMonth() + 1}/${d.getFullYear()}`;

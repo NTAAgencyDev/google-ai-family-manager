@@ -4,9 +4,23 @@
 
 const Dashboard = {
   _charts: {},
+  _dateRange: 'all',
+
+  setDateRange(range) {
+    this._dateRange = range || 'all';
+    this.render();
+  },
 
   render() {
-    const stats = DataManager.getStats();
+    const stats = DataManager.getStats(this._dateRange);
+    const rangeLabels = {
+      all: 'Tất cả thời gian',
+      today: 'Hôm nay',
+      '7days': '7 ngày qua',
+      this_month: 'Tháng này',
+      last_month: 'Tháng trước'
+    };
+    const activeRangeLabel = rangeLabels[this._dateRange] || 'Tất cả thời gian';
 
     let growthBadge = '📅 Tháng hiện tại';
     let growthClass = 'positive';
@@ -22,12 +36,27 @@ const Dashboard = {
 
     const container = document.getElementById('page-dashboard');
     container.innerHTML = `
+      <!-- Date Range Filter Bar -->
+      <div class="dashboard-filter-bar glass-panel">
+        <div class="dashboard-filter-title">
+          <span>📅</span>
+          <span>Khoảng thời gian: <strong>${activeRangeLabel}</strong></span>
+        </div>
+        <div class="dashboard-filter-pills">
+          ${Object.entries(rangeLabels).map(([key, label]) => `
+            <button type="button" class="filter-pill ${this._dateRange === key ? 'active' : ''}" onclick="Dashboard.setDateRange('${key}')">
+              ${label}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
       <!-- Stats Cards -->
       <div class="stats-grid" style="animation-delay: 0.1s; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
         <div class="stat-card glass-panel" style="cursor:pointer" onclick="App.navigate('orders')">
           <div class="stat-header">
             <div>
-              <div class="stat-label">Tổng đơn hàng</div>
+              <div class="stat-label">Tổng đơn hàng${this._dateRange !== 'all' ? ` (${activeRangeLabel})` : ''}</div>
               <div class="stat-value">${stats.totalOrders}</div>
               <div class="stat-change positive">✅ ${stats.paidOrders} đã thanh toán${stats.unpaidOrders > 0 ? ` • ⏳ ${stats.unpaidOrders} chờ` : ''}</div>
             </div>
@@ -37,7 +66,7 @@ const Dashboard = {
         <div class="stat-card glass-panel">
           <div class="stat-header">
             <div>
-              <div class="stat-label">Doanh thu thuần</div>
+              <div class="stat-label">Doanh thu thuần${this._dateRange !== 'all' ? ` (${activeRangeLabel})` : ''}</div>
               <div class="stat-value">${Utils.formatCurrency(stats.totalRevenue)}</div>
               <div class="stat-change ${stats.totalRefunded > 0 ? 'negative' : 'positive'}">
                 ${stats.totalRefunded > 0 ? `💸 Đã trừ hoàn: ${Utils.formatCurrency(stats.totalRefunded)} (${stats.refundedCount} đơn)` : `💎 Pro: ${Utils.formatCurrency(stats.proRevenue || 0)} • ⚡ Plus: ${Utils.formatCurrency(stats.plusRevenue || 0)}`}

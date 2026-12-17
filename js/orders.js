@@ -217,23 +217,23 @@ const Orders = {
         return `
           <tr style="${isChecked ? 'background: var(--primary-alpha, rgba(99,102,241,0.08))' : ''}">
             <td><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="Orders.toggleSelect('${o._id}', this.checked)"></td>
-            <td><strong>${Utils.escapeHtml(o.madon || '')}</strong></td>
-            <td class="truncate" title="${Utils.escapeHtml(o.email || '')}">${Utils.escapeHtml(o.email || '')}</td>
-            <td>
+            <td data-label="Mã ĐH"><strong>${Utils.escapeHtml(o.madon || '')}</strong></td>
+            <td data-label="Email" class="truncate" title="${Utils.escapeHtml(o.email || '')}">${Utils.escapeHtml(o.email || '')}</td>
+            <td data-label="Gói dịch vụ">
               <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
                 ${Utils.getTierBadgeHtml(orderTier)}
                 <span class="badge badge-purple" style="${product ? `border-color:${product.color}40; color:${product.color}; background:${product.color}15` : ''}">${Utils.escapeHtml(productLabel || '')}</span>
               </div>
             </td>
-            <td><span class="badge ${o.status === 'Đã thanh toán' ? 'badge-success' : 'badge-warning'}">${Utils.escapeHtml(o.status || '')}</span></td>
-            <td>${Utils.escapeHtml(Utils.formatDate(o.orderDate))}</td>
-            <td style="font-size:12px">${expiryStr}</td>
-            <td style="font-size:12px">${remainStr}</td>
-            <td style="font-weight:600">${Utils.formatCurrency(o.price || 0)}</td>
-            <td><span class="badge badge-info">${Utils.escapeHtml(o.platform || '')}</span></td>
-            <td><span class="badge badge-blue">${Utils.escapeHtml(accDisplay)}</span></td>
-            <td class="truncate" title="${Utils.escapeHtml(o.note || '')}">${Utils.escapeHtml(o.note || '')}</td>
-            <td>
+            <td data-label="Trạng thái"><span class="badge ${o.status === 'Đã thanh toán' ? 'badge-success' : 'badge-warning'}">${Utils.escapeHtml(o.status || '')}</span></td>
+            <td data-label="Ngày đặt">${Utils.escapeHtml(Utils.formatDate(o.orderDate))}</td>
+            <td data-label="Hết hạn" style="font-size:12px">${expiryStr}</td>
+            <td data-label="Còn lại" style="font-size:12px">${remainStr}</td>
+            <td data-label="Giá" style="font-weight:600">${Utils.formatCurrency(o.price || 0)}</td>
+            <td data-label="Nền tảng"><span class="badge badge-info">${Utils.escapeHtml(o.platform || '')}</span></td>
+            <td data-label="TK Quản lý"><span class="badge badge-blue">${Utils.escapeHtml(accDisplay)}</span></td>
+            <td data-label="Ghi chú" class="truncate" title="${Utils.escapeHtml(o.note || '')}">${Utils.escapeHtml(o.note || '')}</td>
+            <td data-label="Thao tác" class="td-actions">
               <div style="display:flex;gap:2px">
                 <button class="btn-icon" title="Tính hoàn tiền" onclick="Refund.openModal('${o._id}')">💸</button>
                 <button class="btn-icon" title="Sửa" onclick="Orders.openModal('${o._id}')">✏️</button>
