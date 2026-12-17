@@ -85,8 +85,13 @@ const Customer = {
       `;
     } else {
       if (data.orders.length > 0) {
-        html += `<h3 class="section-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#60a5fa" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg> Gói Google AI Pro</h3>`;
+        html += `<h3 class="section-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#60a5fa" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg> Gói dịch vụ Google AI</h3>`;
         data.orders.forEach(o => {
+          const matchedProd = Utils.findProductByLabel(this.availableProducts || [], o.product);
+          const tier = (matchedProd && matchedProd.tier === 'plus') || /plus/i.test(o.product || '') ? 'plus' : 'pro';
+          const tierLabel = tier === 'plus' ? 'Google AI Plus' : 'Google AI Pro';
+          const tierBg = tier === 'plus' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(99, 102, 241, 0.18)';
+          const tierColor = tier === 'plus' ? '#fbbf24' : '#818cf8';
           let expDate = this.calculateExpiry(o.orderDate, o.product);
           let daysLeft = this.calculateDays(expDate);
           
@@ -136,7 +141,10 @@ const Customer = {
           html += `
             <div class="package-card">
               <div class="package-header">
-                <h4 class="package-title">${Utils.escapeHtml(o.product)}</h4>
+                <div>
+                  <span style="display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:${tierBg};color:${tierColor};margin-bottom:4px;">${tierLabel}</span>
+                  <h4 class="package-title">${Utils.escapeHtml(o.product)}</h4>
+                </div>
                 <span class="package-status ${statusClass}">${statusText}</span>
               </div>
               <div class="package-detail">

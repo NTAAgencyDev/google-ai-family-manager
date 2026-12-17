@@ -21,9 +21,9 @@
 // --- Sheet column headers ---
 const HEADERS = {
   'Đơn hàng': ['_id', 'madon', 'email', 'product', 'status', 'orderDate', 'price', 'platform', 'accId', 'accNumber', 'note', 'createdAt', 'history', 'refundStatus', 'refundAmount'],
-  'Acc mẹ': ['_id', 'accNumber', 'email', 'planId', 'note', 'createdAt', 'status'],
+  'Acc mẹ': ['_id', 'accNumber', 'email', 'planId', 'note', 'createdAt', 'status', 'tier'],
   'Nền tảng': ['name'],
-  'Sản phẩm': ['id', 'name', 'price', 'color', 'duration', 'warranty', 'warrantyUnit'],
+  'Sản phẩm': ['id', 'name', 'price', 'color', 'duration', 'warranty', 'warrantyUnit', 'tier'],
   'Cài đặt': ['key', 'value']
 };
 

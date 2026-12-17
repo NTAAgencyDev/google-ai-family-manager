@@ -151,7 +151,11 @@ const DataManager = {
   // ACCOUNTS
   // ==========================================
   getAccounts() {
-    return JSON.parse(localStorage.getItem(this.KEYS.ACCOUNTS) || '[]');
+    const accounts = JSON.parse(localStorage.getItem(this.KEYS.ACCOUNTS) || '[]');
+    return accounts.map(a => ({
+      ...a,
+      tier: a.tier === 'plus' ? 'plus' : 'pro'
+    }));
   },
 
   saveAccounts(accounts) {
@@ -274,6 +278,7 @@ const DataManager = {
     const products = JSON.parse(localStorage.getItem(this.KEYS.PRODUCTS) || '[]');
     return products.map(p => ({
       ...p,
+      tier: p.tier === 'plus' ? 'plus' : 'pro',
       duration: p.duration !== undefined ? Number(p.duration) : 1,
       warranty: p.warranty !== undefined ? Number(p.warranty) : 0,
       warrantyUnit: p.warrantyUnit || (Number(p.warranty) === -1 ? 'full' : (Number(p.warranty) > 0 ? 'month' : 'none'))
@@ -334,6 +339,21 @@ const DataManager = {
     const usedSlots = activeAccounts.reduce((sum, a) => sum + this.getAccountSlotCount(a._id), 0);
     const freeSlots = Math.max(0, totalSlots - usedSlots);
     const fullAccounts = activeAccounts.filter(a => this.getAccountSlotCount(a._id) >= 5).length;
+
+    const proAccountsList = activeAccounts.filter(a => a.tier !== 'plus');
+    const plusAccountsList = activeAccounts.filter(a => a.tier === 'plus');
+    const freeSlotsPro = proAccountsList.reduce((sum, a) => sum + Math.max(0, 5 - this.getAccountSlotCount(a._id)), 0);
+    const freeSlotsPlus = plusAccountsList.reduce((sum, a) => sum + Math.max(0, 5 - this.getAccountSlotCount(a._id)), 0);
+
+    let proRevenue = 0;
+    let plusRevenue = 0;
+    paidOrders.forEach(o => {
+      const prod = Utils.findProductByLabel(products, o.product);
+      const tier = (prod && prod.tier === 'plus') || /plus/i.test(o.product || '') ? 'plus' : 'pro';
+      const netAmt = Math.max(0, (Number(o.price) || 0) - (o.refundStatus === 'refunded' ? (Number(o.refundAmount) || 0) : 0));
+      if (tier === 'plus') plusRevenue += netAmt;
+      else proRevenue += netAmt;
+    });
 
     // Revenue by month (last 6 months)
     const monthlyRevenue = {};
@@ -419,6 +439,12 @@ const DataManager = {
       totalOrders,
       totalAccounts,
       lostProAccounts,
+      proAccountsCount: proAccountsList.length,
+      plusAccountsCount: plusAccountsList.length,
+      freeSlotsPro,
+      freeSlotsPlus,
+      proRevenue,
+      plusRevenue,
       totalSlots,
       usedSlots,
       freeSlots,

@@ -40,7 +40,7 @@ const Dashboard = {
               <div class="stat-label">Doanh thu thuần</div>
               <div class="stat-value">${Utils.formatCurrency(stats.totalRevenue)}</div>
               <div class="stat-change ${stats.totalRefunded > 0 ? 'negative' : 'positive'}">
-                ${stats.totalRefunded > 0 ? `💸 Đã trừ hoàn: ${Utils.formatCurrency(stats.totalRefunded)} (${stats.refundedCount} đơn)` : '💰 Đã thực nhận 100%'}
+                ${stats.totalRefunded > 0 ? `💸 Đã trừ hoàn: ${Utils.formatCurrency(stats.totalRefunded)} (${stats.refundedCount} đơn)` : `💎 Pro: ${Utils.formatCurrency(stats.proRevenue || 0)} • ⚡ Plus: ${Utils.formatCurrency(stats.plusRevenue || 0)}`}
               </div>
             </div>
             <div class="stat-icon green">💵</div>
@@ -61,7 +61,7 @@ const Dashboard = {
             <div>
               <div class="stat-label">Slot & TK Quản lý</div>
               <div class="stat-value">${stats.usedSlots}/${stats.totalSlots}</div>
-              <div class="stat-change ${stats.freeSlots > 0 ? 'positive' : 'negative'}">${stats.freeSlots > 0 ? '🟢' : '🔴'} ${stats.freeSlots} trống • ${stats.totalAccounts} Acc (${stats.fullAccounts} full)${stats.lostProAccounts > 0 ? ` • ⚠️ ${stats.lostProAccounts} mất Pro` : ''}</div>
+              <div class="stat-change ${stats.freeSlots > 0 ? 'positive' : 'negative'}">${stats.freeSlots > 0 ? '🟢' : '🔴'} ${stats.freeSlots} trống (${stats.freeSlotsPro || 0} Pro • ${stats.freeSlotsPlus || 0} Plus)${stats.lostProAccounts > 0 ? ` • ⚠️ ${stats.lostProAccounts} mất gói` : ''}</div>
             </div>
             <div class="stat-icon orange">👤</div>
           </div>

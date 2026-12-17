@@ -7,6 +7,7 @@ const Orders = {
   perPage: 15,
   filters: {
     search: '',
+    tier: '',
     product: '',
     status: '',
     platform: '',
@@ -28,6 +29,11 @@ const Orders = {
       <div class="toolbar">
         <div class="toolbar-left">
           <input type="text" class="form-control search-input" placeholder="🔍 Tìm theo mã ĐH, email..." id="order-search" value="${this.filters.search}">
+          <select class="form-control" id="filter-tier" style="min-width:125px">
+            <option value="">Tất cả loại</option>
+            <option value="pro" ${this.filters.tier === 'pro' ? 'selected' : ''}>💎 AI Pro</option>
+            <option value="plus" ${this.filters.tier === 'plus' ? 'selected' : ''}>⚡ AI Plus</option>
+          </select>
           <select class="form-control" id="filter-product" style="min-width:160px">
             <option value="">Tất cả gói dịch vụ</option>
             ${products.map(p => { const label = Utils.getProductLabel(p); return `<option value="${label}" ${this.filters.product === label || this.filters.product === p.name ? 'selected' : ''}>${label}</option>`; }).join('')}
@@ -111,6 +117,14 @@ const Orders = {
         (o.email || '').toLowerCase().includes(q)
       );
     }
+    if (this.filters.tier) {
+      const products = DataManager.getProducts();
+      orders = orders.filter(o => {
+        const matched = Utils.findProductByLabel(products, o.product);
+        const tier = (matched && matched.tier === 'plus') || /plus/i.test(o.product || '') ? 'plus' : 'pro';
+        return tier === this.filters.tier;
+      });
+    }
     if (this.filters.product) {
       const products = DataManager.getProducts();
       orders = orders.filter(o => {
@@ -172,6 +186,7 @@ const Orders = {
       tbody.innerHTML = pageOrders.map(o => {
         const product = Utils.findProductByLabel(products, o.product);
         const productLabel = product ? Utils.getProductLabel(product) : o.product;
+        const orderTier = (product && product.tier === 'plus') || /plus/i.test(o.product || '') ? 'plus' : 'pro';
         const acc = accounts.find(a => a._id === o.accId);
         const accDisplay = acc ? `#${acc.accNumber}` : (o.accNumber || '—');
         const isChecked = this.selectedIds.has(o._id);
@@ -204,7 +219,12 @@ const Orders = {
             <td><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="Orders.toggleSelect('${o._id}', this.checked)"></td>
             <td><strong>${Utils.escapeHtml(o.madon || '')}</strong></td>
             <td class="truncate" title="${Utils.escapeHtml(o.email || '')}">${Utils.escapeHtml(o.email || '')}</td>
-            <td><span class="badge badge-purple" style="${product ? `border-color:${product.color}40; color:${product.color}; background:${product.color}15` : ''}">${Utils.escapeHtml(productLabel || '')}</span></td>
+            <td>
+              <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                ${Utils.getTierBadgeHtml(orderTier)}
+                <span class="badge badge-purple" style="${product ? `border-color:${product.color}40; color:${product.color}; background:${product.color}15` : ''}">${Utils.escapeHtml(productLabel || '')}</span>
+              </div>
+            </td>
             <td><span class="badge ${o.status === 'Đã thanh toán' ? 'badge-success' : 'badge-warning'}">${Utils.escapeHtml(o.status || '')}</span></td>
             <td>${Utils.escapeHtml(Utils.formatDate(o.orderDate))}</td>
             <td style="font-size:12px">${expiryStr}</td>
@@ -265,6 +285,7 @@ const Orders = {
 
   _bindFilters() {
     const searchInput = document.getElementById('order-search');
+    const filterTier = document.getElementById('filter-tier');
     const filterProduct = document.getElementById('filter-product');
     const filterStatus = document.getElementById('filter-status');
     const filterPlatform = document.getElementById('filter-platform');
@@ -285,9 +306,10 @@ const Orders = {
       });
     }
 
-    [filterProduct, filterStatus, filterPlatform, filterAccount].forEach(el => {
+    [filterTier, filterProduct, filterStatus, filterPlatform, filterAccount].forEach(el => {
       if (el) {
         el.addEventListener('change', () => {
+          this.filters.tier = filterTier ? filterTier.value : '';
           this.filters.product = filterProduct.value;
           this.filters.status = filterStatus.value;
           this.filters.platform = filterPlatform.value;
@@ -366,7 +388,7 @@ const Orders = {
         <div class="form-group">
           <label class="form-label">Gói dịch vụ</label>
           <select class="form-control" id="f-product">
-            ${products.map(p => { const label = Utils.getProductLabel(p); return `<option value="${label}" data-price="${p.price}" ${order.product === label || order.product === p.name ? 'selected' : ''}>${label} — ${Utils.formatCurrency(p.price)}</option>`; }).join('')}
+            ${products.map(p => { const label = Utils.getProductLabel(p); const tShort = Utils.getTierInfo(p.tier).shortLabel; return `<option value="${label}" data-price="${p.price}" data-tier="${p.tier || 'pro'}" ${order.product === label || order.product === p.name ? 'selected' : ''}>[${tShort}] ${label} — ${Utils.formatCurrency(p.price)}</option>`; }).join('')}
           </select>
         </div>
         <div class="form-group">
@@ -403,8 +425,9 @@ const Orders = {
               const isLostPro = a.status === 'lost_pro';
               const isCurrent = order.accId === a._id;
               const disabledAttr = isLostPro && !isCurrent ? 'disabled' : '';
-              const statusTag = isLostPro ? ' [MẤT PRO]' : '';
-              return `<option value="${a._id}" data-plan="${a.planId || ''}" ${isCurrent ? 'selected' : ''} ${disabledAttr}>#${a.accNumber} - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)${statusTag}</option>`;
+              const statusTag = isLostPro ? ' [MẤT GÓI]' : '';
+              const tShort = Utils.getTierInfo(a.tier).shortLabel;
+              return `<option value="${a._id}" data-plan="${a.planId || ''}" data-tier="${a.tier || 'pro'}" ${isCurrent ? 'selected' : ''} ${disabledAttr}>#${a.accNumber} [${tShort}] - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)${statusTag}</option>`;
             }).join('')}
           </select>
         </div>
@@ -522,18 +545,28 @@ const Orders = {
     productSelect.addEventListener('change', function () {
       const selected = this.options[this.selectedIndex];
       const price = selected.getAttribute('data-price');
+      const selectedTier = selected.getAttribute('data-tier') || 'pro';
       if (price) priceInput.value = price;
 
-      // Filter accounts to show only matching plan (+ unassigned)
+      // Filter accounts to show only matching tier & plan (+ unassigned)
       const selectedProduct = this.value;
       const currentAccValue = accSelect.value;
       
       // Re-render account options
-      const filteredAccounts = accountOptions.filter(a => !a.planId || a.planId === selectedProduct);
+      const filteredAccounts = accountOptions.filter(a => {
+        const accTier = a.tier === 'plus' ? 'plus' : 'pro';
+        if (accTier !== selectedTier && a._id !== currentAccValue) return false;
+        return !a.planId || a.planId === selectedProduct;
+      });
       accSelect.innerHTML = '<option value="">— Chưa gán —</option>' +
         filteredAccounts.map(a => {
           const slots = DataManager.getAccountSlotCount(a._id);
-          return `<option value="${a._id}" data-plan="${a.planId || ''}" ${currentAccValue === a._id ? 'selected' : ''}>#${a.accNumber} - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)</option>`;
+          const isLostPro = a.status === 'lost_pro';
+          const isCurrent = currentAccValue === a._id;
+          const disabledAttr = isLostPro && !isCurrent ? 'disabled' : '';
+          const statusTag = isLostPro ? ' [MẤT GÓI]' : '';
+          const tShort = Utils.getTierInfo(a.tier).shortLabel;
+          return `<option value="${a._id}" data-plan="${a.planId || ''}" data-tier="${a.tier || 'pro'}" ${isCurrent ? 'selected' : ''} ${disabledAttr}>#${a.accNumber} [${tShort}] - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)${statusTag}</option>`;
         }).join('');
     });
 
@@ -711,7 +744,8 @@ const Orders = {
             <select class="form-control b-row-product" onchange="Orders.onBulkRowProductChange(this)" ${lockedPlan ? 'disabled' : ''}>
               ${products.map(p => {
                 const label = Utils.getProductLabel(p);
-                return `<option value="${label}" data-price="${p.price}" ${defaultProduct === label ? 'selected' : ''}>${label} — ${Utils.formatCurrency(p.price)}</option>`;
+                const tShort = Utils.getTierInfo(p.tier).shortLabel;
+                return `<option value="${label}" data-price="${p.price}" data-tier="${p.tier || 'pro'}" ${defaultProduct === label ? 'selected' : ''}>[${tShort}] ${label} — ${Utils.formatCurrency(p.price)}</option>`;
               }).join('')}
             </select>
           </div>
@@ -746,7 +780,8 @@ const Orders = {
               <option value="">— Chưa gán —</option>
               ${sortedAccounts.map(a => {
                 const slots = DataManager.getAccountSlotCount(a._id);
-                return `<option value="${a._id}" data-plan="${a.planId || ''}" data-slots="${slots}" data-num="${a.accNumber}" ${defaultAccId === a._id ? 'selected' : ''}>#${a.accNumber} - ${a.email} [${a.planId || 'Dùng chung'}] (còn ${5 - slots})</option>`;
+                const tShort = Utils.getTierInfo(a.tier).shortLabel;
+                return `<option value="${a._id}" data-plan="${a.planId || ''}" data-tier="${a.tier || 'pro'}" data-slots="${slots}" data-num="${a.accNumber}" ${defaultAccId === a._id ? 'selected' : ''}>#${a.accNumber} [${tShort}] - ${a.email} [${a.planId || 'Dùng chung'}] (còn ${5 - slots})</option>`;
               }).join('')}
             </select>
           </div>

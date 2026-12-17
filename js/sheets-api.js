@@ -306,6 +306,7 @@ const SheetsAPI = {
             accNumber: Number(row.accNumber) || 0,
             status,
             note,
+            tier: row.tier === 'plus' ? 'plus' : 'pro',
           };
         });
         DataManager.saveAccounts(accounts);
@@ -321,6 +322,7 @@ const SheetsAPI = {
       if (sheetData['Sản phẩm']) {
         const products = sheetData['Sản phẩm'].map(row => ({
           ...row,
+          tier: row.tier === 'plus' ? 'plus' : 'pro',
           price: Number(row.price) || 0,
           duration: Number(row.duration) || 1,
         }));

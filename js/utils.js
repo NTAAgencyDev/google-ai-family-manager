@@ -84,6 +84,20 @@ const Utils = {
     return Math.round((to - from) / 86400000);
   },
 
+  // Normalize service tier ('pro' | 'plus')
+  getTierInfo(tier) {
+    if (tier === 'plus') {
+      return { id: 'plus', label: 'Google AI Plus', shortLabel: 'Plus', icon: '⚡', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)' };
+    }
+    return { id: 'pro', label: 'Google AI Pro', shortLabel: 'Pro', icon: '💎', color: '#6366f1', bg: 'rgba(99, 102, 241, 0.14)' };
+  },
+
+  getTierBadgeHtml(tier, full = false) {
+    const t = this.getTierInfo(tier);
+    const text = full ? `${t.icon} ${t.label}` : `${t.icon} ${t.shortLabel}`;
+    return `<span class="badge" style="border:1px solid ${t.color}40;color:${t.color};background:${t.bg};font-size:10.5px;padding:1px 6px;">${text}</span>`;
+  },
+
   // Normalize warranty info from a product object
   getProductWarrantyInfo(p) {
     if (!p) return { value: 0, unit: 'none' };

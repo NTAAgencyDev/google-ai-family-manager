@@ -13,12 +13,17 @@ const Accounts = {
       <div class="toolbar">
         <div class="toolbar-left">
           <input type="text" class="form-control search-input" placeholder="🔍 Tìm theo email TK Quản lý..." id="acc-search">
+          <select class="form-control" id="filter-acc-tier" style="min-width:130px">
+            <option value="">Tất cả loại</option>
+            <option value="pro">💎 AI Pro</option>
+            <option value="plus">⚡ AI Plus</option>
+          </select>
           <select class="form-control" id="filter-slot" style="min-width:160px">
             <option value="">Tất cả trạng thái</option>
-            <option value="active">🟢 Đang có Pro</option>
+            <option value="active">🟢 Đang có gói</option>
             <option value="available">Còn slot trống</option>
             <option value="full">Đã full (5/5)</option>
-            <option value="lost_pro">🔴 Đã mất Pro</option>
+            <option value="lost_pro">🔴 Đã mất gói</option>
           </select>
         </div>
         <div class="toolbar-right">
@@ -38,13 +43,19 @@ const Accounts = {
   _getFilteredAccounts() {
     let accounts = DataManager.getAccounts();
     const searchEl = document.getElementById('acc-search');
+    const tierEl = document.getElementById('filter-acc-tier');
     const filterEl = document.getElementById('filter-slot');
 
     const search = searchEl ? searchEl.value.toLowerCase() : '';
+    const tierFilter = tierEl ? tierEl.value : '';
     const slotFilter = filterEl ? filterEl.value : '';
 
     if (search) {
       accounts = accounts.filter(a => (a.email || '').toLowerCase().includes(search));
+    }
+
+    if (tierFilter) {
+      accounts = accounts.filter(a => (a.tier === 'plus' ? 'plus' : 'pro') === tierFilter);
     }
 
     if (slotFilter === 'active') {
@@ -109,8 +120,9 @@ const Accounts = {
                   <div class="acc-info">
                     <div class="acc-email">${Utils.escapeHtml(a.email)}</div>
                     <div class="acc-plan" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      ${Utils.getTierBadgeHtml(a.tier)}
                       <span>${Utils.escapeHtml(a.planId || 'Dùng chung mọi gói')}</span>
-                      ${isLostPro ? '<span class="badge badge-danger" style="font-size:10px;padding:1px 6px;">🔴 Mất gói Pro</span>' : ''}
+                      ${isLostPro ? '<span class="badge badge-danger" style="font-size:10px;padding:1px 6px;">🔴 Mất gói</span>' : ''}
                     </div>
                   </div>
                 </div>
@@ -175,6 +187,7 @@ const Accounts = {
               <thead>
                 <tr>
                   <th>Acc</th>
+                  <th>Loại</th>
                   <th>Email</th>
                   <th>Trạng thái</th>
                   <th>Slot</th>
@@ -191,8 +204,9 @@ const Accounts = {
                   return `
                     <tr style="${isLostPro ? 'opacity:0.75;' : ''}">
                       <td><strong>#${a.accNumber}</strong></td>
+                      <td>${Utils.getTierBadgeHtml(a.tier)}</td>
                       <td>${Utils.escapeHtml(a.email)}</td>
-                      <td>${isLostPro ? '<span class="badge badge-danger">🔴 Mất Pro</span>' : '<span class="badge badge-success">🟢 Có Pro</span>'}</td>
+                      <td>${isLostPro ? '<span class="badge badge-danger">🔴 Mất gói</span>' : '<span class="badge badge-success">🟢 Hoạt động</span>'}</td>
                       <td>
                         <div class="slot-bar">
                           <div class="slot-progress" style="min-width:60px">
@@ -214,7 +228,7 @@ const Accounts = {
                     </tr>
                   `;
                 }).join('') : `
-                  <tr><td colspan="7" class="text-center text-muted" style="padding:50px">Chưa có Tài khoản Quản lý nào</td></tr>
+                  <tr><td colspan="8" class="text-center text-muted" style="padding:50px">Chưa có Tài khoản Quản lý nào</td></tr>
                 `}
               </tbody>
             </table>
@@ -235,12 +249,19 @@ const Accounts = {
 
   _bindFilters() {
     const searchInput = document.getElementById('acc-search');
+    const filterTier = document.getElementById('filter-acc-tier');
     const filterSlot = document.getElementById('filter-slot');
 
     if (searchInput) {
       searchInput.addEventListener('input', Utils.debounce(() => {
         this._renderContent();
       }, 300));
+    }
+
+    if (filterTier) {
+      filterTier.addEventListener('change', () => {
+        this._renderContent();
+      });
     }
 
     if (filterSlot) {
@@ -257,6 +278,7 @@ const Accounts = {
     let account = {
       accNumber: '',
       email: '',
+      tier: 'pro',
       planId: '',
       status: 'active',
       note: '',
@@ -288,21 +310,28 @@ const Accounts = {
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">Gói dịch vụ (Tuỳ chọn)</label>
-          <select class="form-control" id="f-acc-plan">
-            <option value="">— Dùng chung mọi gói —</option>
-            ${products.map(p => { const label = Utils.getProductLabel(p); return `<option value="${label}" ${account.planId === label || account.planId === p.name ? 'selected' : ''}>${label} — ${Utils.formatCurrency(p.price)}</option>`; }).join('')}
+          <label class="form-label">Loại dịch vụ Family</label>
+          <select class="form-control" id="f-acc-tier">
+            <option value="pro" ${account.tier !== 'plus' ? 'selected' : ''}>💎 Google AI Pro</option>
+            <option value="plus" ${account.tier === 'plus' ? 'selected' : ''}>⚡ Google AI Plus</option>
           </select>
-          <div class="form-hint">Để trống nếu dùng chung cho tất cả các gói</div>
         </div>
         <div class="form-group">
-          <label class="form-label">Trạng thái gói Pro</label>
+          <label class="form-label">Trạng thái gói</label>
           <select class="form-control" id="f-acc-status">
-            <option value="active" ${account.status !== 'lost_pro' ? 'selected' : ''}>🟢 Đang có Pro</option>
-            <option value="lost_pro" ${account.status === 'lost_pro' ? 'selected' : ''}>🔴 Đã mất gói Pro</option>
+            <option value="active" ${account.status !== 'lost_pro' ? 'selected' : ''}>🟢 Đang hoạt động</option>
+            <option value="lost_pro" ${account.status === 'lost_pro' ? 'selected' : ''}>🔴 Đã mất gói</option>
           </select>
-          <div class="form-hint">Acc mất Pro sẽ không thể chọn khi lên đơn mới</div>
+          <div class="form-hint">Acc mất gói sẽ không thể chọn khi lên đơn mới</div>
         </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Gói dịch vụ cố định (Tuỳ chọn)</label>
+        <select class="form-control" id="f-acc-plan">
+          <option value="">— Dùng chung mọi gói —</option>
+          ${products.map(p => { const label = Utils.getProductLabel(p); return `<option value="${label}" ${account.planId === label || account.planId === p.name ? 'selected' : ''}>[${Utils.getTierInfo(p.tier).shortLabel}] ${label} — ${Utils.formatCurrency(p.price)}</option>`; }).join('')}
+        </select>
+        <div class="form-hint">Để trống nếu dùng chung cho các gói cùng loại</div>
       </div>
       <div class="form-group">
         <label class="form-label">Ghi chú</label>
@@ -324,6 +353,7 @@ const Accounts = {
   saveAccount() {
     const data = {
       email: document.getElementById('f-acc-email').value.trim(),
+      tier: document.getElementById('f-acc-tier')?.value === 'plus' ? 'plus' : 'pro',
       planId: document.getElementById('f-acc-plan').value,
       status: document.getElementById('f-acc-status')?.value || 'active',
       note: document.getElementById('f-acc-note').value.trim(),
@@ -408,6 +438,11 @@ const Accounts = {
       if (a._id === sourceId || a.status === 'lost_pro') return false;
       const free = 5 - DataManager.getAccountSlotCount(a._id);
       return free >= members.length;
+    }).sort((a, b) => {
+      const sameA = a.tier === sourceAcc.tier ? 0 : 1;
+      const sameB = b.tier === sourceAcc.tier ? 0 : 1;
+      if (sameA !== sameB) return sameA - sameB;
+      return (a.accNumber || 0) - (b.accNumber || 0);
     });
 
     const modal = document.getElementById('account-modal');
@@ -426,7 +461,8 @@ const Accounts = {
           <option value="">— Chọn Acc đích —</option>
           ${targets.map(a => {
             const used = DataManager.getAccountSlotCount(a._id);
-            return `<option value="${a._id}">#${a.accNumber} - ${Utils.escapeHtml(a.email)} (còn ${5 - used} slot trống)</option>`;
+            const tLabel = Utils.getTierInfo(a.tier).shortLabel;
+            return `<option value="${a._id}">#${a.accNumber} [${tLabel}] - ${Utils.escapeHtml(a.email)} (còn ${5 - used} slot trống)</option>`;
           }).join('')}
         </select>
         ${targets.length === 0 ? `<div class="form-hint" style="color:var(--danger);">⚠️ Hiện không có Acc nào còn đủ ${members.length} slot trống. Hãy tạo thêm Acc mới hoặc gỡ bớt khách hết hạn!</div>` : ''}
