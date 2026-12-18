@@ -343,9 +343,59 @@ const App = {
         return;
       }
       if (e.key === 'Escape') {
+        this.closeCustomerDrawer();
         document.querySelectorAll('.modal-overlay.active').forEach(m => {
           m.classList.remove('active');
         });
+        return;
+      }
+
+      // Ctrl+Enter / Cmd+Enter saves active modal
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        if (document.getElementById('order-modal')?.classList.contains('active')) {
+          e.preventDefault();
+          Orders.saveOrder();
+        } else if (document.getElementById('account-modal')?.classList.contains('active')) {
+          e.preventDefault();
+          Accounts.saveAccount();
+        } else if (document.getElementById('product-modal')?.classList.contains('active')) {
+          e.preventDefault();
+          this.saveProduct();
+        }
+        return;
+      }
+
+      // Ignore single-key shortcuts when typing or when modal/drawer is open
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+      const hasOpenOverlay = !!document.querySelector('.modal-overlay.active') || document.getElementById('customer-drawer-overlay')?.classList.contains('active');
+      if (isTyping || hasOpenOverlay || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        Orders.openModal();
+        return;
+      }
+
+      const pageShortcuts = {
+        '1': 'dashboard',
+        '2': 'orders',
+        '3': 'accounts',
+        '4': 'renewals',
+        '5': 'warranty',
+        '6': 'settings',
+      };
+      if (pageShortcuts[e.key]) {
+        e.preventDefault();
+        this.navigate(pageShortcuts[e.key]);
+      }
+    });
+
+    // Warn before closing tab if Sheets sync queue is still pending
+    window.addEventListener('beforeunload', (e) => {
+      if (typeof SheetsAPI !== 'undefined' && SheetsAPI.hasPendingSync && SheetsAPI.hasPendingSync()) {
+        e.preventDefault();
+        e.returnValue = '';
       }
     });
 
@@ -397,6 +447,115 @@ const App = {
   closeCommandPalette() {
     const modal = document.getElementById('cmd-palette-modal');
     if (modal) modal.classList.remove('active');
+  },
+
+  openCustomerDrawer(email) {
+    const cleanEmail = (email || '').trim();
+    if (!cleanEmail) return;
+    const overlay = document.getElementById('customer-drawer-overlay');
+    const titleEl = document.getElementById('customer-drawer-email');
+    const bodyEl = document.getElementById('customer-drawer-body');
+    if (!overlay || !titleEl || !bodyEl) return;
+
+    titleEl.textContent = cleanEmail;
+
+    const products = DataManager.getProducts();
+    const accounts = DataManager.getAccounts();
+    const allOrders = DataManager.getOrders()
+      .filter(o => (o.email || '').trim().toLowerCase() === cleanEmail.toLowerCase())
+      .sort((a, b) => {
+        const da = Utils.parseVietnameseDate(a.orderDate) || new Date(0);
+        const db = Utils.parseVietnameseDate(b.orderDate) || new Date(0);
+        return db - da;
+      });
+
+    const paidOrders = allOrders.filter(o => o.status === 'Đã thanh toán');
+    const totalSpent = paidOrders.reduce((sum, o) => {
+      const refunded = o.refundStatus === 'refunded' ? (Number(o.refundAmount) || 0) : 0;
+      return sum + Math.max(0, (Number(o.price) || 0) - refunded);
+    }, 0);
+
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+
+    const activeCount = paidOrders.filter(o => {
+      const d = Utils.parseVietnameseDate(o.orderDate);
+      if (!d || isNaN(d)) return false;
+      const prod = Utils.findProductByLabel(products, o.product);
+      const months = Utils.parsePlanMonths(o.product) || (prod && prod.duration ? prod.duration : 1);
+      const exp = new Date(d);
+      exp.setDate(exp.getDate() + months * 30);
+      return exp >= now;
+    }).length;
+
+    bodyEl.innerHTML = `
+      <div class="customer-summary-grid">
+        <div class="customer-stat-box">
+          <div class="customer-stat-label">Tổng đơn</div>
+          <div class="customer-stat-val">${allOrders.length}</div>
+        </div>
+        <div class="customer-stat-box">
+          <div class="customer-stat-label">Đang hiệu lực</div>
+          <div class="customer-stat-val" style="color:#10b981">${activeCount}</div>
+        </div>
+        <div class="customer-stat-box">
+          <div class="customer-stat-label">Tổng chi tiêu</div>
+          <div class="customer-stat-val" style="color:var(--accent-primary)">${Utils.formatCurrency(totalSpent)}</div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px;">
+        <strong style="font-size:13px;">📜 Lịch sử đơn hàng (${allOrders.length})</strong>
+        <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="navigator.clipboard?.writeText('${Utils.escapeHtml(cleanEmail).replace(/'/g, "\\'")}');Utils.showToast('Đã copy email khách','info')">📋 Copy Email</button>
+      </div>
+
+      <div class="customer-order-list">
+        ${allOrders.length === 0 ? '<div class="text-muted text-center" style="padding:24px;">Không có đơn hàng nào</div>' : allOrders.map(o => {
+          const prod = Utils.findProductByLabel(products, o.product);
+          const tier = Utils.getOrderTier(o, products);
+          const acc = accounts.find(a => a._id === o.accId);
+          const accText = acc ? `#${acc.accNumber} (${acc.email})` : (o.accNumber ? `#${o.accNumber}` : 'Chưa gán');
+
+          let expHtml = '';
+          const d = Utils.parseVietnameseDate(o.orderDate);
+          if (d && !isNaN(d)) {
+            const months = Utils.parsePlanMonths(o.product) || (prod && prod.duration ? prod.duration : 1);
+            const exp = new Date(d);
+            exp.setDate(exp.getDate() + months * 30);
+            const diff = Math.ceil((exp - now) / 86400000);
+            const expColor = diff < 0 ? '#ef4444' : diff <= 7 ? '#f59e0b' : '#10b981';
+            expHtml = `<span style="color:${expColor};font-weight:600;">${Utils.formatDate(exp)} (${diff < 0 ? `quá hạn ${Math.abs(diff)}n` : `còn ${diff}n`})</span>`;
+          }
+
+          return `
+            <div class="customer-order-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong>${Utils.escapeHtml(o.madon || '—')}</strong>
+                  ${Utils.getTierBadgeHtml(tier)}
+                  <span class="badge badge-purple">${Utils.escapeHtml(o.product || '')}</span>
+                </div>
+                <span class="badge ${o.status === 'Đã thanh toán' ? 'badge-success' : 'badge-warning'}">${Utils.escapeHtml(o.status || '')}</span>
+              </div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:8px;display:grid;gap:4px;">
+                <div>📅 Đặt: <strong>${Utils.formatDate(o.orderDate)}</strong> ${expHtml ? `• Hết hạn: ${expHtml}` : ''}</div>
+                <div>👤 Acc: <strong>${Utils.escapeHtml(accText)}</strong> • 🏪 ${Utils.escapeHtml(o.platform || '—')} • 💵 <strong>${Utils.formatCurrency(o.price || 0)}</strong></div>
+                ${o.note ? `<div>📝 ${Utils.escapeHtml(o.note)}</div>` : ''}
+              </div>
+              <div style="display:flex;gap:6px;margin-top:10px;justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="App.closeCustomerDrawer();Orders.openModal('${o._id}')">✏️ Chi tiết / Sửa</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    overlay.classList.add('active');
+  },
+
+  closeCustomerDrawer() {
+    document.getElementById('customer-drawer-overlay')?.classList.remove('active');
   },
 
   _renderCommandResults(rawQuery) {

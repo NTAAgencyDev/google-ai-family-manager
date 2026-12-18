@@ -12,7 +12,8 @@ const Orders = {
     status: '',
     platform: '',
     account: '',
-    sort: 'newest'
+    sort: 'newest',
+    quickFilter: 'all'
   },
   editingId: null,
   modalMode: 'single',
@@ -63,6 +64,9 @@ const Orders = {
           <button class="btn btn-primary" onclick="Orders.openModal()">➕ Thêm đơn hàng</button>
         </div>
       </div>
+
+      <!-- Quick Filter Pills -->
+      <div class="quick-filter-bar" id="orders-quick-filters"></div>
 
       <!-- Multi-Search Panel -->
       <div id="multi-search-panel" class="card glass-panel" style="display:none; margin-bottom: 12px; padding: 14px 16px;">
@@ -142,9 +146,84 @@ const Orders = {
       });
   },
 
+  _getOrderExpiryDiff(o, products) {
+    const orderDate = Utils.parseVietnameseDate(o.orderDate);
+    if (!orderDate || isNaN(orderDate)) return null;
+    const product = Utils.findProductByLabel(products, o.product);
+    const months = Utils.parsePlanMonths(o.product) || (product && product.duration ? product.duration : 1);
+    const expDate = new Date(orderDate);
+    expDate.setDate(expDate.getDate() + (months * 30));
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    expDate.setHours(0, 0, 0, 0);
+    return Math.ceil((expDate - now) / (1000 * 60 * 60 * 24));
+  },
+
+  setQuickFilter(key) {
+    this.filters.quickFilter = key || 'all';
+    this.currentPage = 1;
+    this._renderTable();
+  },
+
+  _renderQuickFilters() {
+    const container = document.getElementById('orders-quick-filters');
+    if (!container) return;
+    const allOrders = DataManager.getOrders();
+    const products = DataManager.getProducts();
+
+    let unpaid = 0;
+    let expiring = 0;
+    let expired = 0;
+    let unassigned = 0;
+
+    allOrders.forEach(o => {
+      if (o.status !== 'Đã thanh toán') unpaid++;
+      if (!o.accId) unassigned++;
+      if (o.status === 'Đã thanh toán') {
+        const diff = this._getOrderExpiryDiff(o, products);
+        if (diff !== null) {
+          if (diff < 0) expired++;
+          else if (diff <= 7) expiring++;
+        }
+      }
+    });
+
+    const pills = [
+      { key: 'all', label: `Tất cả (${allOrders.length})` },
+      { key: 'unpaid', label: `⏳ Chưa thanh toán (${unpaid})` },
+      { key: 'expiring', label: `⚠️ Sắp hết hạn ≤7n (${expiring})` },
+      { key: 'expired', label: `🔴 Đã hết hạn (${expired})` },
+      { key: 'unassigned', label: `🔗 Chưa gán Acc (${unassigned})` },
+    ];
+
+    container.innerHTML = pills.map(p => `
+      <button type="button" class="filter-pill ${this.filters.quickFilter === p.key ? 'active' : ''}" onclick="Orders.setQuickFilter('${p.key}')">
+        ${p.label}
+      </button>
+    `).join('');
+  },
+
   _getFilteredOrders() {
     let orders = DataManager.getOrders();
     const products = DataManager.getProducts();
+
+    if (this.filters.quickFilter && this.filters.quickFilter !== 'all') {
+      orders = orders.filter(o => {
+        if (this.filters.quickFilter === 'unpaid') return o.status !== 'Đã thanh toán';
+        if (this.filters.quickFilter === 'unassigned') return !o.accId;
+        if (this.filters.quickFilter === 'expiring') {
+          if (o.status !== 'Đã thanh toán') return false;
+          const diff = this._getOrderExpiryDiff(o, products);
+          return diff !== null && diff >= 0 && diff <= 7;
+        }
+        if (this.filters.quickFilter === 'expired') {
+          if (o.status !== 'Đã thanh toán') return false;
+          const diff = this._getOrderExpiryDiff(o, products);
+          return diff !== null && diff < 0;
+        }
+        return true;
+      });
+    }
 
     const terms = this._parseSearchTerms(this.filters.search);
     if (terms.length > 0) {
@@ -251,7 +330,9 @@ const Orders = {
           <tr style="${isChecked ? 'background: var(--primary-alpha, rgba(99,102,241,0.08))' : ''}">
             <td><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="Orders.toggleSelect('${o._id}', this.checked)"></td>
             <td data-label="Mã ĐH"><strong>${Utils.escapeHtml(o.madon || '')}</strong></td>
-            <td data-label="Email" class="truncate" title="${Utils.escapeHtml(o.email || '')}">${Utils.escapeHtml(o.email || '')}</td>
+            <td data-label="Email" class="truncate" title="Bấm xem hồ sơ khách hàng: ${Utils.escapeHtml(o.email || '')}">
+              ${o.email ? `<button type="button" class="email-link-btn" onclick="App.openCustomerDrawer('${Utils.escapeHtml(o.email).replace(/'/g, "\\'")}')">${Utils.escapeHtml(o.email)}</button>` : ''}
+            </td>
             <td data-label="Gói dịch vụ">
               <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
                 ${Utils.getTierBadgeHtml(orderTier)}
@@ -278,7 +359,8 @@ const Orders = {
       }).join('');
     }
 
-    // Update bulk bar & multi-search indicator
+    // Update bulk bar, quick filters & multi-search indicator
+    this._renderQuickFilters();
     this._updateBulkBar();
     this._updateMultiSearchIndicator(orders.length);
 
@@ -442,7 +524,7 @@ const Orders = {
   },
 
   // --- Modal ---
-  openModal(id = null) {
+  openModal(id = null, prefill = null) {
     this.editingId = id;
     this.modalMode = 'single';
     const products = DataManager.getProducts();
@@ -456,15 +538,23 @@ const Orders = {
     let order = {
       madon: Utils.generateOrderId(),
       email: '',
-      tier: 'pro',
+      tier: (prefill && prefill.tier === 'plus') ? 'plus' : 'pro',
       product: products[0]?.name || '',
       status: 'Đã thanh toán',
       orderDate: new Date().toISOString().slice(0, 10),
-      price: Utils.getProductPriceByTier(products[0], 'pro'),
+      price: Utils.getProductPriceByTier(products[0], (prefill && prefill.tier === 'plus') ? 'plus' : 'pro'),
       platform: platforms[0] || '',
-      accId: '',
+      accId: (prefill && prefill.accId) || '',
       note: '',
     };
+
+    if (!id && prefill && prefill.planId) {
+      const matchedProd = Utils.findProductByLabel(products, prefill.planId);
+      if (matchedProd) {
+        order.product = Utils.getProductLabel(matchedProd);
+        order.price = Utils.getProductPriceByTier(matchedProd, order.tier);
+      }
+    }
 
     if (id) {
       const found = DataManager.getOrders().find(o => o._id === id);
@@ -817,6 +907,7 @@ const Orders = {
       modalDialog.style.width = '';
     }
     modal.classList.add('active');
+    setTimeout(() => document.getElementById('f-email')?.focus(), 50);
   },
 
   switchModalMode(mode) {
@@ -1185,6 +1276,9 @@ const Orders = {
 
   _getSortedAccounts(accounts) {
     return [...accounts].sort((a, b) => {
+      const pinA = a.pinned ? 1 : 0;
+      const pinB = b.pinned ? 1 : 0;
+      if (pinA !== pinB) return pinB - pinA; // Pinned priority accounts first
       const slotsA = DataManager.getAccountSlotCount(a._id);
       const slotsB = DataManager.getAccountSlotCount(b._id);
       const fullA = slotsA >= 5 ? 1 : 0;

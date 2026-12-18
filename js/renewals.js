@@ -157,7 +157,7 @@ const Renewals = {
 
       return `
         <tr>
-          <td data-label="Email"><strong>${Utils.escapeHtml(o.email)}</strong></td>
+          <td data-label="Email"><button type="button" class="email-link-btn" onclick="App.openCustomerDrawer('${Utils.escapeHtml(o.email).replace(/'/g, "\\'")}')"><strong>${Utils.escapeHtml(o.email)}</strong></button></td>
           <td data-label="Mã ĐH">${Utils.escapeHtml(o.madon)}</td>
           <td data-label="Gói dịch vụ">
             <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">

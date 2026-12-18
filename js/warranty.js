@@ -237,7 +237,7 @@ const Warranty = {
       const orderTier = Utils.getOrderTier(item, DataManager.getProducts());
       return `
         <tr>
-          <td data-label="Email"><strong>${Utils.escapeHtml(item.email)}</strong></td>
+          <td data-label="Email"><button type="button" class="email-link-btn" onclick="App.openCustomerDrawer('${Utils.escapeHtml(item.email).replace(/'/g, "\\'")}')"><strong>${Utils.escapeHtml(item.email)}</strong></button></td>
           <td data-label="Gói dịch vụ">
             <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
               ${Utils.getTierBadgeHtml(orderTier)}

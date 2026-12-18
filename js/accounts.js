@@ -33,6 +33,9 @@ const Accounts = {
         </div>
       </div>
 
+      <!-- Quick Filter Pills -->
+      <div class="quick-filter-bar" id="accounts-quick-filters"></div>
+
       <!-- Content -->
       <div id="accounts-content"></div>
     `;
@@ -69,17 +72,56 @@ const Accounts = {
       accounts = accounts.filter(a => a.status === 'limit_family');
     } else if (slotFilter === 'lost_pro') {
       accounts = accounts.filter(a => a.status === 'lost_pro');
+    } else if (slotFilter === 'pinned') {
+      accounts = accounts.filter(a => !!a.pinned);
     }
 
     const statusRank = (s) => (s === 'lost_pro' ? 2 : s === 'limit_family' ? 1 : 0);
     return accounts.sort((a, b) => {
       const rankDiff = statusRank(a.status) - statusRank(b.status);
       if (rankDiff !== 0) return rankDiff;
+      const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+      if (pinDiff !== 0) return pinDiff;
       return (a.accNumber || 0) - (b.accNumber || 0);
     });
   },
 
+  setQuickFilter(val) {
+    const filterEl = document.getElementById('filter-slot');
+    if (filterEl) {
+      filterEl.value = val;
+      this._renderContent();
+    }
+  },
+
+  _renderQuickFilters() {
+    const container = document.getElementById('accounts-quick-filters');
+    if (!container) return;
+    const all = DataManager.getAccounts();
+    const current = document.getElementById('filter-slot')?.value || '';
+
+    const availableCount = all.filter(a => a.status !== 'lost_pro' && a.status !== 'limit_family' && DataManager.getAccountSlotCount(a._id) < 5).length;
+    const limitCount = all.filter(a => a.status === 'limit_family').length;
+    const lostCount = all.filter(a => a.status === 'lost_pro').length;
+    const pinnedCount = all.filter(a => !!a.pinned).length;
+
+    const pills = [
+      { key: '', label: `Tất cả (${all.length})` },
+      { key: 'available', label: `🟢 Còn slot (${availableCount})` },
+      { key: 'limit_family', label: `🚫 Limit Family (${limitCount})` },
+      { key: 'lost_pro', label: `🔴 Mất gói (${lostCount})` },
+      ...(pinnedCount > 0 ? [{ key: 'pinned', label: `⭐ Đã ghim (${pinnedCount})` }] : []),
+    ];
+
+    container.innerHTML = pills.map(p => `
+      <button type="button" class="filter-pill ${current === p.key ? 'active' : ''}" onclick="Accounts.setQuickFilter('${p.key}')">
+        ${p.label}
+      </button>
+    `).join('');
+  },
+
   _renderContent() {
+    this._renderQuickFilters();
     const content = document.getElementById('accounts-content');
     if (!content) return;
 
@@ -145,6 +187,7 @@ const Accounts = {
                   </div>
                 </div>
                 <div class="acc-actions">
+                  <button class="btn-icon ${a.pinned ? 'pinned-star' : ''}" title="${a.pinned ? 'Bỏ ghim ưu tiên' : 'Ghim ưu tiên lên đầu'}" onclick="Accounts.togglePin('${a._id}')">${a.pinned ? '⭐' : '☆'}</button>
                   <button class="btn-icon" title="${isLimitFamily ? 'Mở lại mời (hết Limit)' : 'Báo Limit Family (khoá mời 30 ngày)'}" onclick="Accounts.toggleLimitStatus('${a._id}')">${isLimitFamily ? '🔓' : '🚫'}</button>
                   <button class="btn-icon" title="${isLostPro ? 'Khôi phục gói' : 'Báo mất gói'}" onclick="Accounts.toggleProStatus('${a._id}')">${isLostPro ? '🔄' : '⚠️'}</button>
                   <button class="btn-icon" title="Sửa" onclick="Accounts.openModal('${a._id}')">✏️</button>
@@ -181,7 +224,7 @@ const Accounts = {
                   const prod = Utils.findProductByLabel(products, m.product);
                   return `
                     <div class="member-item">
-                      <span class="member-email">${Utils.escapeHtml(m.email)}</span>
+                      <button type="button" class="member-email email-link-btn" onclick="App.openCustomerDrawer('${Utils.escapeHtml(m.email).replace(/'/g, "\\'")}')">${Utils.escapeHtml(m.email)}</button>
                       <span class="member-product">
                         <span class="badge badge-purple" style="${prod ? `border-color:${prod.color}40; color:${prod.color}; background:${prod.color}15` : ''}">${Utils.escapeHtml(m.product || '')}</span>
                       </span>
@@ -189,9 +232,11 @@ const Accounts = {
                     </div>
                   `;
                 }).join('')}
-                ${Array.from({ length: 5 - slotCount }, () => `
-                  <div class="empty-slot">— Slot trống —</div>
-                `).join('')}
+                ${Array.from({ length: Math.max(0, 5 - slotCount) }, () => (
+                  isLostPro || isLimitFamily
+                    ? `<div class="empty-slot">— Slot trống —</div>`
+                    : `<div class="empty-slot empty-slot-clickable" onclick="Accounts.openOrderForSlot('${a._id}')" title="Bấm để lên đơn nhanh vào Acc #${a.accNumber}">➕ Thêm khách vào slot</div>`
+                )).join('')}
               </div>
 
               ${a.note ? `<div class="mt-2 text-muted" style="font-size:11px">📝 ${Utils.escapeHtml(a.note)}</div>` : ''}
@@ -252,6 +297,7 @@ const Accounts = {
                       <td data-label="Ghi chú" class="truncate">${Utils.escapeHtml(a.note || '')}</td>
                       <td data-label="Thao tác" class="td-actions">
                         <div style="display:flex;gap:2px">
+                          <button class="btn-icon ${a.pinned ? 'pinned-star' : ''}" title="${a.pinned ? 'Bỏ ghim ưu tiên' : 'Ghim ưu tiên'}" onclick="Accounts.togglePin('${a._id}')">${a.pinned ? '⭐' : '☆'}</button>
                           <button class="btn-icon" title="${isLimitFamily ? 'Mở lại mời' : 'Báo Limit Family'}" onclick="Accounts.toggleLimitStatus('${a._id}')">${isLimitFamily ? '🔓' : '🚫'}</button>
                           <button class="btn-icon" title="${isLostPro ? 'Khôi phục gói' : 'Báo mất gói'}" onclick="Accounts.toggleProStatus('${a._id}')">${isLostPro ? '🔄' : '⚠️'}</button>
                           ${isLostPro && slotCount > 0 ? `<button class="btn-icon" title="Chuyển khách sang Acc khác" onclick="Accounts.openTransferModal('${a._id}')">➡️</button>` : ''}
@@ -436,6 +482,29 @@ const Accounts = {
     App.updateBadges();
   },
 
+  togglePin(id) {
+    const acc = DataManager.getAccounts().find(a => a._id === id);
+    if (!acc) return;
+    const nextPinned = !acc.pinned;
+    DataManager.updateAccount(id, { pinned: nextPinned });
+    Utils.showToast(nextPinned ? `Đã ghim ưu tiên Acc #${acc.accNumber}` : `Đã bỏ ghim Acc #${acc.accNumber}`, 'info');
+    this._renderContent();
+  },
+
+  openOrderForSlot(accId) {
+    const acc = DataManager.getAccounts().find(a => a._id === accId);
+    if (!acc) return;
+    if (acc.status === 'lost_pro' || acc.status === 'limit_family') {
+      Utils.showToast('Acc này đang bị khoá, không thể thêm khách mới', 'warning');
+      return;
+    }
+    Orders.openModal(null, {
+      accId: acc._id,
+      tier: acc.tier === 'plus' ? 'plus' : 'pro',
+      planId: acc.planId || '',
+    });
+  },
+
   async deleteAccount(id) {
     const members = DataManager.getOrdersByAccount(id);
     const msg = members.length > 0
@@ -451,6 +520,29 @@ const Accounts = {
     App.updateBadges();
   },
 
+  togglePin(id) {
+    const acc = DataManager.getAccounts().find(a => a._id === id);
+    if (!acc) return;
+    const nextPinned = !acc.pinned;
+    DataManager.updateAccount(id, { pinned: nextPinned });
+    Utils.showToast(nextPinned ? `Đã ghim ưu tiên Acc #${acc.accNumber}` : `Đã bỏ ghim Acc #${acc.accNumber}`, 'info');
+    this._renderContent();
+  },
+
+  openOrderForSlot(accId) {
+    const acc = DataManager.getAccounts().find(a => a._id === accId);
+    if (!acc) return;
+    if (acc.status === 'lost_pro' || acc.status === 'limit_family') {
+      Utils.showToast('Acc này đang bị khoá, không thể thêm khách mới', 'warning');
+      return;
+    }
+    Orders.openModal(null, {
+      accId: acc._id,
+      tier: acc.tier === 'plus' ? 'plus' : 'pro',
+      planId: acc.planId || '',
+    });
+  },
+
   async removeMember(orderId) {
     const confirmed = await Utils.confirm('Gỡ thành viên này khỏi TK Quản lý?');
     if (!confirmed) return;
@@ -459,6 +551,29 @@ const Accounts = {
     Utils.showToast('Đã gỡ thành viên', 'success');
     this._renderContent();
     App.updateBadges();
+  },
+
+  togglePin(id) {
+    const acc = DataManager.getAccounts().find(a => a._id === id);
+    if (!acc) return;
+    const nextPinned = !acc.pinned;
+    DataManager.updateAccount(id, { pinned: nextPinned });
+    Utils.showToast(nextPinned ? `Đã ghim ưu tiên Acc #${acc.accNumber}` : `Đã bỏ ghim Acc #${acc.accNumber}`, 'info');
+    this._renderContent();
+  },
+
+  openOrderForSlot(accId) {
+    const acc = DataManager.getAccounts().find(a => a._id === accId);
+    if (!acc) return;
+    if (acc.status === 'lost_pro' || acc.status === 'limit_family') {
+      Utils.showToast('Acc này đang bị khoá, không thể thêm khách mới', 'warning');
+      return;
+    }
+    Orders.openModal(null, {
+      accId: acc._id,
+      tier: acc.tier === 'plus' ? 'plus' : 'pro',
+      planId: acc.planId || '',
+    });
   },
 
   async toggleProStatus(id) {
@@ -477,6 +592,29 @@ const Accounts = {
     Utils.showToast(isLost ? `Đã khôi phục gói cho Acc #${acc.accNumber}` : `Đã đánh dấu Acc #${acc.accNumber} mất gói`, isLost ? 'success' : 'warning');
     this._renderContent();
     App.updateBadges();
+  },
+
+  togglePin(id) {
+    const acc = DataManager.getAccounts().find(a => a._id === id);
+    if (!acc) return;
+    const nextPinned = !acc.pinned;
+    DataManager.updateAccount(id, { pinned: nextPinned });
+    Utils.showToast(nextPinned ? `Đã ghim ưu tiên Acc #${acc.accNumber}` : `Đã bỏ ghim Acc #${acc.accNumber}`, 'info');
+    this._renderContent();
+  },
+
+  openOrderForSlot(accId) {
+    const acc = DataManager.getAccounts().find(a => a._id === accId);
+    if (!acc) return;
+    if (acc.status === 'lost_pro' || acc.status === 'limit_family') {
+      Utils.showToast('Acc này đang bị khoá, không thể thêm khách mới', 'warning');
+      return;
+    }
+    Orders.openModal(null, {
+      accId: acc._id,
+      tier: acc.tier === 'plus' ? 'plus' : 'pro',
+      planId: acc.planId || '',
+    });
   },
 
   async toggleLimitStatus(id) {
@@ -500,6 +638,29 @@ const Accounts = {
     }
     this._renderContent();
     App.updateBadges();
+  },
+
+  togglePin(id) {
+    const acc = DataManager.getAccounts().find(a => a._id === id);
+    if (!acc) return;
+    const nextPinned = !acc.pinned;
+    DataManager.updateAccount(id, { pinned: nextPinned });
+    Utils.showToast(nextPinned ? `Đã ghim ưu tiên Acc #${acc.accNumber}` : `Đã bỏ ghim Acc #${acc.accNumber}`, 'info');
+    this._renderContent();
+  },
+
+  openOrderForSlot(accId) {
+    const acc = DataManager.getAccounts().find(a => a._id === accId);
+    if (!acc) return;
+    if (acc.status === 'lost_pro' || acc.status === 'limit_family') {
+      Utils.showToast('Acc này đang bị khoá, không thể thêm khách mới', 'warning');
+      return;
+    }
+    Orders.openModal(null, {
+      accId: acc._id,
+      tier: acc.tier === 'plus' ? 'plus' : 'pro',
+      planId: acc.planId || '',
+    });
   },
 
   openTransferModal(sourceId) {
@@ -586,5 +747,28 @@ const Accounts = {
     this.closeModal();
     this._renderContent();
     App.updateBadges();
+  },
+
+  togglePin(id) {
+    const acc = DataManager.getAccounts().find(a => a._id === id);
+    if (!acc) return;
+    const nextPinned = !acc.pinned;
+    DataManager.updateAccount(id, { pinned: nextPinned });
+    Utils.showToast(nextPinned ? `Đã ghim ưu tiên Acc #${acc.accNumber}` : `Đã bỏ ghim Acc #${acc.accNumber}`, 'info');
+    this._renderContent();
+  },
+
+  openOrderForSlot(accId) {
+    const acc = DataManager.getAccounts().find(a => a._id === accId);
+    if (!acc) return;
+    if (acc.status === 'lost_pro' || acc.status === 'limit_family') {
+      Utils.showToast('Acc này đang bị khoá, không thể thêm khách mới', 'warning');
+      return;
+    }
+    Orders.openModal(null, {
+      accId: acc._id,
+      tier: acc.tier === 'plus' ? 'plus' : 'pro',
+      planId: acc.planId || '',
+    });
   },
 };

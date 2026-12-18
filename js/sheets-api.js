@@ -159,6 +159,10 @@ const SheetsAPI = {
     return this._syncStatus;
   },
 
+  hasPendingSync() {
+    return this._syncQueue.length > 0 || this._syncStatus === 'syncing';
+  },
+
   _setSyncStatus(status) {
     this._syncStatus = status;
     this._updateSyncUI(status);
@@ -309,6 +313,7 @@ const SheetsAPI = {
             note,
             tier: row.tier === 'plus' ? 'plus' : 'pro',
             limitAt: row.limitAt || '',
+            pinned: row.pinned === true || String(row.pinned).toLowerCase() === 'true',
           };
         });
         DataManager.saveAccounts(accounts);

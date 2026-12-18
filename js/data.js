@@ -189,7 +189,8 @@ const DataManager = {
       const normalized = {
         ...a,
         tier: a.tier === 'plus' ? 'plus' : 'pro',
-        limitAt: a.limitAt || ''
+        limitAt: a.limitAt || '',
+        pinned: a.pinned === true || String(a.pinned).toLowerCase() === 'true'
       };
       if (normalized.status === 'limit_family' && normalized.limitAt) {
         const info = this.getLimitUnlockInfo(normalized);
