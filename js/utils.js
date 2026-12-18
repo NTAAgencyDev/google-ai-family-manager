@@ -28,6 +28,10 @@ const Utils = {
     return `${y}-${m}-${day}`;
   },
 
+  getTodayStr() {
+    return this.formatDateISO(new Date());
+  },
+
   parseVietnameseDate(dateStr) {
     return this.parseLocalDate(dateStr);
   },
