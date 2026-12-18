@@ -433,9 +433,11 @@ const Orders = {
           ${accountOptions.filter(a => (a.tier === 'plus' ? 'plus' : 'pro') === order.tier || a._id === order.accId).map(a => {
             const slots = DataManager.getAccountSlotCount(a._id);
             const isLostPro = a.status === 'lost_pro';
+            const isLimitFamily = a.status === 'limit_family';
+            const isBlocked = isLostPro || isLimitFamily;
             const isCurrent = order.accId === a._id;
-            const disabledAttr = isLostPro && !isCurrent ? 'disabled' : '';
-            const statusTag = isLostPro ? ' [MẤT GÓI]' : '';
+            const disabledAttr = isBlocked && !isCurrent ? 'disabled' : '';
+            const statusTag = isLostPro ? ' [MẤT GÓI]' : isLimitFamily ? ' [LIMIT FAMILY]' : '';
             const tShort = Utils.getTierInfo(a.tier).shortLabel;
             return `<option value="${a._id}" data-plan="${a.planId || ''}" data-tier="${a.tier || 'pro'}" ${isCurrent ? 'selected' : ''} ${disabledAttr}>#${a.accNumber} [${tShort}] - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)${statusTag}</option>`;
           }).join('')}
@@ -579,9 +581,11 @@ const Orders = {
         filteredAccounts.map(a => {
           const slots = DataManager.getAccountSlotCount(a._id);
           const isLostPro = a.status === 'lost_pro';
+          const isLimitFamily = a.status === 'limit_family';
+          const isBlocked = isLostPro || isLimitFamily;
           const isCurrent = currentAccValue === a._id;
-          const disabledAttr = isLostPro && !isCurrent ? 'disabled' : '';
-          const statusTag = isLostPro ? ' [MẤT GÓI]' : '';
+          const disabledAttr = isBlocked && !isCurrent ? 'disabled' : '';
+          const statusTag = isLostPro ? ' [MẤT GÓI]' : isLimitFamily ? ' [LIMIT FAMILY]' : '';
           const tShort = Utils.getTierInfo(a.tier).shortLabel;
           return `<option value="${a._id}" data-plan="${a.planId || ''}" data-tier="${a.tier || 'pro'}" ${isCurrent ? 'selected' : ''} ${disabledAttr}>#${a.accNumber} [${tShort}] - ${a.email} [${a.planId || 'Dùng chung'}] (${slots}/5)${statusTag}</option>`;
         }).join('');
@@ -1297,7 +1301,11 @@ const Orders = {
       const acc = DataManager.getAccounts().find(a => a._id === data.accId);
       const isReassign = this.editingId && DataManager.getOrders().find(o => o._id === this.editingId)?.accId === data.accId;
       if (acc && acc.status === 'lost_pro' && !isReassign) {
-        Utils.showToast('Tài khoản Quản lý này đã mất gói Pro, không thể gán đơn mới!', 'error');
+        Utils.showToast('Tài khoản Quản lý này đã mất gói, không thể gán đơn mới!', 'error');
+        return;
+      }
+      if (acc && acc.status === 'limit_family' && !isReassign) {
+        Utils.showToast('Tài khoản Quản lý này đang bị Limit Family, không thể gán đơn mới!', 'error');
         return;
       }
       data.accNumber = acc ? String(acc.accNumber) : '';

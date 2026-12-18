@@ -308,6 +308,7 @@ const SheetsAPI = {
             status,
             note,
             tier: row.tier === 'plus' ? 'plus' : 'pro',
+            limitAt: row.limitAt || '',
           };
         });
         DataManager.saveAccounts(accounts);

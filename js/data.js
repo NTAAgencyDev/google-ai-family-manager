@@ -150,12 +150,66 @@ const DataManager = {
   // ==========================================
   // ACCOUNTS
   // ==========================================
+  LIMIT_FAMILY_DAYS: 30,
+
+  getLimitUnlockInfo(account) {
+    if (!account || account.status !== 'limit_family') return null;
+    const raw = account.limitAt || '';
+    if (!raw) return { limitDate: null, unlockDate: null, daysElapsed: 0, daysRemaining: this.LIMIT_FAMILY_DAYS, isExpired: false };
+    let limitDate;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      const [y, m, d] = raw.split('-').map(Number);
+      limitDate = new Date(y, m - 1, d);
+    } else {
+      limitDate = Utils.parseVietnameseDate(raw) || new Date(raw);
+    }
+    if (!limitDate || isNaN(limitDate)) {
+      return { limitDate: null, unlockDate: null, daysElapsed: 0, daysRemaining: this.LIMIT_FAMILY_DAYS, isExpired: false };
+    }
+    limitDate.setHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const unlockDate = new Date(limitDate);
+    unlockDate.setDate(unlockDate.getDate() + this.LIMIT_FAMILY_DAYS);
+    const daysElapsed = Math.max(0, Math.floor((today - limitDate) / 86400000));
+    const daysRemaining = Math.max(0, this.LIMIT_FAMILY_DAYS - daysElapsed);
+    return {
+      limitDate,
+      unlockDate,
+      daysElapsed,
+      daysRemaining,
+      isExpired: daysElapsed >= this.LIMIT_FAMILY_DAYS,
+    };
+  },
+
   getAccounts() {
-    const accounts = JSON.parse(localStorage.getItem(this.KEYS.ACCOUNTS) || '[]');
-    return accounts.map(a => ({
-      ...a,
-      tier: a.tier === 'plus' ? 'plus' : 'pro'
-    }));
+    const rawAccounts = JSON.parse(localStorage.getItem(this.KEYS.ACCOUNTS) || '[]');
+    const unlockedQueue = [];
+    const accounts = rawAccounts.map(a => {
+      const normalized = {
+        ...a,
+        tier: a.tier === 'plus' ? 'plus' : 'pro',
+        limitAt: a.limitAt || ''
+      };
+      if (normalized.status === 'limit_family' && normalized.limitAt) {
+        const info = this.getLimitUnlockInfo(normalized);
+        if (info && info.isExpired) {
+          normalized.status = 'active';
+          normalized.limitAt = '';
+          unlockedQueue.push(normalized);
+        }
+      }
+      return normalized;
+    });
+    if (unlockedQueue.length > 0) {
+      this.saveAccounts(accounts);
+      if (typeof SheetsAPI !== 'undefined' && SheetsAPI.queueSync) {
+        unlockedQueue.forEach(acc => {
+          SheetsAPI.queueSync(() => SheetsAPI.updateRow('Acc mẹ', acc._id, acc));
+        });
+      }
+    }
+    return accounts;
   },
 
   saveAccounts(accounts) {
@@ -212,7 +266,7 @@ const DataManager = {
 
   getAvailableAccounts() {
     const accounts = this.getAccounts();
-    return accounts.filter(a => a.status !== 'lost_pro' && this.getAccountSlotCount(a._id) < 5);
+    return accounts.filter(a => a.status !== 'lost_pro' && a.status !== 'limit_family' && this.getAccountSlotCount(a._id) < 5);
   },
 
   // Derive account info from its assigned orders
@@ -365,15 +419,17 @@ const DataManager = {
 
     const totalOrders = orders.length;
     const activeAccounts = accounts.filter(a => a.status !== 'lost_pro');
-    const lostProAccounts = accounts.length - activeAccounts.length;
+    const lostProAccounts = accounts.filter(a => a.status === 'lost_pro').length;
+    const limitFamilyAccounts = accounts.filter(a => a.status === 'limit_family').length;
+    const invitableAccounts = accounts.filter(a => a.status !== 'lost_pro' && a.status !== 'limit_family');
     const totalAccounts = activeAccounts.length;
     const totalSlots = totalAccounts * 5;
     const usedSlots = activeAccounts.reduce((sum, a) => sum + this.getAccountSlotCount(a._id), 0);
-    const freeSlots = Math.max(0, totalSlots - usedSlots);
+    const freeSlots = invitableAccounts.reduce((sum, a) => sum + Math.max(0, 5 - this.getAccountSlotCount(a._id)), 0);
     const fullAccounts = activeAccounts.filter(a => this.getAccountSlotCount(a._id) >= 5).length;
 
-    const proAccountsList = activeAccounts.filter(a => a.tier !== 'plus');
-    const plusAccountsList = activeAccounts.filter(a => a.tier === 'plus');
+    const proAccountsList = invitableAccounts.filter(a => a.tier !== 'plus');
+    const plusAccountsList = invitableAccounts.filter(a => a.tier === 'plus');
     const freeSlotsPro = proAccountsList.reduce((sum, a) => sum + Math.max(0, 5 - this.getAccountSlotCount(a._id)), 0);
     const freeSlotsPlus = plusAccountsList.reduce((sum, a) => sum + Math.max(0, 5 - this.getAccountSlotCount(a._id)), 0);
 
@@ -468,6 +524,7 @@ const DataManager = {
       totalOrders,
       totalAccounts,
       lostProAccounts,
+      limitFamilyAccounts,
       proAccountsCount: proAccountsList.length,
       plusAccountsCount: plusAccountsList.length,
       freeSlotsPro,

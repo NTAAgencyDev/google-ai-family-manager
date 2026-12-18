@@ -20,9 +20,10 @@ const Accounts = {
           </select>
           <select class="form-control" id="filter-slot" style="min-width:160px">
             <option value="">Tất cả trạng thái</option>
-            <option value="active">🟢 Đang có gói</option>
+            <option value="active">🟢 Đang hoạt động</option>
             <option value="available">Còn slot trống</option>
             <option value="full">Đã full (5/5)</option>
+            <option value="limit_family">🚫 Limit Family</option>
             <option value="lost_pro">🔴 Đã mất gói</option>
           </select>
         </div>
@@ -59,19 +60,21 @@ const Accounts = {
     }
 
     if (slotFilter === 'active') {
-      accounts = accounts.filter(a => a.status !== 'lost_pro');
+      accounts = accounts.filter(a => a.status !== 'lost_pro' && a.status !== 'limit_family');
     } else if (slotFilter === 'available') {
-      accounts = accounts.filter(a => a.status !== 'lost_pro' && DataManager.getAccountSlotCount(a._id) < 5);
+      accounts = accounts.filter(a => a.status !== 'lost_pro' && a.status !== 'limit_family' && DataManager.getAccountSlotCount(a._id) < 5);
     } else if (slotFilter === 'full') {
       accounts = accounts.filter(a => a.status !== 'lost_pro' && DataManager.getAccountSlotCount(a._id) >= 5);
+    } else if (slotFilter === 'limit_family') {
+      accounts = accounts.filter(a => a.status === 'limit_family');
     } else if (slotFilter === 'lost_pro') {
       accounts = accounts.filter(a => a.status === 'lost_pro');
     }
 
+    const statusRank = (s) => (s === 'lost_pro' ? 2 : s === 'limit_family' ? 1 : 0);
     return accounts.sort((a, b) => {
-      const lostA = a.status === 'lost_pro' ? 1 : 0;
-      const lostB = b.status === 'lost_pro' ? 1 : 0;
-      if (lostA !== lostB) return lostA - lostB;
+      const rankDiff = statusRank(a.status) - statusRank(b.status);
+      if (rankDiff !== 0) return rankDiff;
       return (a.accNumber || 0) - (b.accNumber || 0);
     });
   },
@@ -111,27 +114,50 @@ const Accounts = {
           const slotPct = (slotCount / 5) * 100;
           const isFull = slotCount >= 5;
           const isLostPro = a.status === 'lost_pro';
+          const isLimitFamily = a.status === 'limit_family';
+          const limitInfo = isLimitFamily ? DataManager.getLimitUnlockInfo(a) : null;
+          const cardStyle = isLostPro
+            ? 'border: 1px solid rgba(239,68,68,0.45); background: rgba(239,68,68,0.03); opacity: 0.88;'
+            : isLimitFamily
+            ? 'border: 1px solid rgba(245,158,11,0.55); background: rgba(245,158,11,0.04);'
+            : '';
+          const badgeStyle = isLostPro
+            ? 'background: linear-gradient(135deg, #64748b, #475569)'
+            : isLimitFamily
+            ? 'background: linear-gradient(135deg, #f59e0b, #d97706)'
+            : isFull
+            ? 'background: linear-gradient(135deg, #ef4444, #f97316)'
+            : '';
 
           return `
-            <div class="account-card" style="${isLostPro ? 'border: 1px solid rgba(239,68,68,0.45); background: rgba(239,68,68,0.03); opacity: 0.88;' : ''}">
+            <div class="account-card" style="${cardStyle}">
               <div class="account-card-header">
                 <div class="acc-number">
-                  <div class="acc-badge" style="${isLostPro ? 'background: linear-gradient(135deg, #64748b, #475569)' : isFull ? 'background: linear-gradient(135deg, #ef4444, #f97316)' : ''}">${a.accNumber}</div>
+                  <div class="acc-badge" style="${badgeStyle}">${a.accNumber}</div>
                   <div class="acc-info">
                     <div class="acc-email">${Utils.escapeHtml(a.email)}</div>
                     <div class="acc-plan" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                       ${Utils.getTierBadgeHtml(a.tier)}
                       <span>${Utils.escapeHtml(a.planId || 'Dùng chung mọi gói')}</span>
                       ${isLostPro ? '<span class="badge badge-danger" style="font-size:10px;padding:1px 6px;">🔴 Mất gói</span>' : ''}
+                      ${isLimitFamily ? `<span class="badge badge-warning" style="font-size:10px;padding:1px 6px;" title="Tự mở lại sau 30 ngày${limitInfo && limitInfo.limitDate ? ` (từ ${Utils.formatDate(limitInfo.limitDate)})` : ''}">🚫 Limit Family${limitInfo ? ` • còn ${limitInfo.daysRemaining}n` : ''}</span>` : ''}
                     </div>
                   </div>
                 </div>
                 <div class="acc-actions">
-                  <button class="btn-icon" title="${isLostPro ? 'Khôi phục Pro' : 'Báo mất gói Pro'}" onclick="Accounts.toggleProStatus('${a._id}')">${isLostPro ? '🔄' : '⚠️'}</button>
+                  <button class="btn-icon" title="${isLimitFamily ? 'Mở lại mời (hết Limit)' : 'Báo Limit Family (khoá mời 30 ngày)'}" onclick="Accounts.toggleLimitStatus('${a._id}')">${isLimitFamily ? '🔓' : '🚫'}</button>
+                  <button class="btn-icon" title="${isLostPro ? 'Khôi phục gói' : 'Báo mất gói'}" onclick="Accounts.toggleProStatus('${a._id}')">${isLostPro ? '🔄' : '⚠️'}</button>
                   <button class="btn-icon" title="Sửa" onclick="Accounts.openModal('${a._id}')">✏️</button>
                   <button class="btn-icon danger" title="Xoá" onclick="Accounts.deleteAccount('${a._id}')">🗑️</button>
                 </div>
               </div>
+
+              ${isLimitFamily && limitInfo && limitInfo.limitDate ? `
+                <div style="margin-bottom:10px;padding:6px 10px;border-radius:8px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.28);font-size:11.5px;color:var(--text-secondary);display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <span>⏳ Limit từ <strong>${Utils.formatDate(limitInfo.limitDate)}</strong></span>
+                  <span>Mở lại: <strong>${Utils.formatDate(limitInfo.unlockDate)}</strong> (${limitInfo.daysRemaining} ngày)</span>
+                </div>
+              ` : ''}
 
               ${isLostPro && slotCount > 0 ? `
                 <div style="margin-bottom:10px;">
@@ -201,13 +227,20 @@ const Accounts = {
                   const slotCount = DataManager.getAccountSlotCount(a._id);
                   const isFull = slotCount >= 5;
                   const isLostPro = a.status === 'lost_pro';
+                  const isLimitFamily = a.status === 'limit_family';
+                  const limitInfo = isLimitFamily ? DataManager.getLimitUnlockInfo(a) : null;
+                  const statusHtml = isLostPro
+                    ? '<span class="badge badge-danger">🔴 Mất gói</span>'
+                    : isLimitFamily
+                    ? `<span class="badge badge-warning">🚫 Limit${limitInfo ? ` (${limitInfo.daysRemaining}n)` : ''}</span>`
+                    : '<span class="badge badge-success">🟢 Hoạt động</span>';
                   return `
                     <tr style="${isLostPro ? 'opacity:0.75;' : ''}">
-                      <td><strong>#${a.accNumber}</strong></td>
-                      <td>${Utils.getTierBadgeHtml(a.tier)}</td>
-                      <td>${Utils.escapeHtml(a.email)}</td>
-                      <td>${isLostPro ? '<span class="badge badge-danger">🔴 Mất gói</span>' : '<span class="badge badge-success">🟢 Hoạt động</span>'}</td>
-                      <td>
+                      <td data-label="Acc"><strong>#${a.accNumber}</strong></td>
+                      <td data-label="Loại">${Utils.getTierBadgeHtml(a.tier)}</td>
+                      <td data-label="Email">${Utils.escapeHtml(a.email)}</td>
+                      <td data-label="Trạng thái">${statusHtml}</td>
+                      <td data-label="Slot">
                         <div class="slot-bar">
                           <div class="slot-progress" style="min-width:60px">
                             <div class="slot-progress-fill ${isFull ? 'full' : ''}" style="width:${(slotCount / 5) * 100}%"></div>
@@ -215,11 +248,12 @@ const Accounts = {
                           <span class="slot-text ${isFull ? 'text-danger' : ''}">${slotCount}/5</span>
                         </div>
                       </td>
-                      <td><span class="badge badge-info">${Utils.escapeHtml(a.planId || 'Dùng chung mọi gói')}</span></td>
-                      <td class="truncate">${Utils.escapeHtml(a.note || '')}</td>
-                      <td>
+                      <td data-label="Gói"><span class="badge badge-info">${Utils.escapeHtml(a.planId || 'Dùng chung mọi gói')}</span></td>
+                      <td data-label="Ghi chú" class="truncate">${Utils.escapeHtml(a.note || '')}</td>
+                      <td data-label="Thao tác" class="td-actions">
                         <div style="display:flex;gap:2px">
-                          <button class="btn-icon" title="${isLostPro ? 'Khôi phục Pro' : 'Báo mất Pro'}" onclick="Accounts.toggleProStatus('${a._id}')">${isLostPro ? '🔄' : '⚠️'}</button>
+                          <button class="btn-icon" title="${isLimitFamily ? 'Mở lại mời' : 'Báo Limit Family'}" onclick="Accounts.toggleLimitStatus('${a._id}')">${isLimitFamily ? '🔓' : '🚫'}</button>
+                          <button class="btn-icon" title="${isLostPro ? 'Khôi phục gói' : 'Báo mất gói'}" onclick="Accounts.toggleProStatus('${a._id}')">${isLostPro ? '🔄' : '⚠️'}</button>
                           ${isLostPro && slotCount > 0 ? `<button class="btn-icon" title="Chuyển khách sang Acc khác" onclick="Accounts.openTransferModal('${a._id}')">➡️</button>` : ''}
                           <button class="btn-icon" title="Sửa" onclick="Accounts.openModal('${a._id}')">✏️</button>
                           <button class="btn-icon danger" title="Xoá" onclick="Accounts.deleteAccount('${a._id}')">🗑️</button>
@@ -318,12 +352,17 @@ const Accounts = {
         </div>
         <div class="form-group">
           <label class="form-label">Trạng thái gói</label>
-          <select class="form-control" id="f-acc-status">
-            <option value="active" ${account.status !== 'lost_pro' ? 'selected' : ''}>🟢 Đang hoạt động</option>
+          <select class="form-control" id="f-acc-status" onchange="Accounts.onStatusChange()">
+            <option value="active" ${account.status !== 'lost_pro' && account.status !== 'limit_family' ? 'selected' : ''}>🟢 Đang hoạt động</option>
+            <option value="limit_family" ${account.status === 'limit_family' ? 'selected' : ''}>🚫 Limit Family (khoá mời 30 ngày)</option>
             <option value="lost_pro" ${account.status === 'lost_pro' ? 'selected' : ''}>🔴 Đã mất gói</option>
           </select>
-          <div class="form-hint">Acc mất gói sẽ không thể chọn khi lên đơn mới</div>
+          <div class="form-hint">Acc bị Limit / Mất gói sẽ không hiện khi lên đơn mới</div>
         </div>
+      </div>
+      <div class="form-group" id="f-acc-limit-at-group" style="display:${account.status === 'limit_family' ? 'block' : 'none'};">
+        <label class="form-label">Ngày bị Limit Family (tự mở lại sau 30 ngày)</label>
+        <input type="date" class="form-control" id="f-acc-limit-at" value="${Utils.escapeHtml(account.limitAt || Utils.getTodayStr())}">
       </div>
       <div class="form-group">
         <label class="form-label">Gói dịch vụ cố định (Tuỳ chọn)</label>
@@ -350,12 +389,29 @@ const Accounts = {
     this.editingId = null;
   },
 
+  onStatusChange() {
+    const status = document.getElementById('f-acc-status')?.value;
+    const limitGroup = document.getElementById('f-acc-limit-at-group');
+    const limitInput = document.getElementById('f-acc-limit-at');
+    if (limitGroup) {
+      limitGroup.style.display = status === 'limit_family' ? 'block' : 'none';
+      if (status === 'limit_family' && limitInput && !limitInput.value) {
+        limitInput.value = Utils.getTodayStr();
+      }
+    }
+  },
+
   saveAccount() {
+    const statusVal = document.getElementById('f-acc-status')?.value || 'active';
+    const limitAtVal = statusVal === 'limit_family'
+      ? (document.getElementById('f-acc-limit-at')?.value || Utils.getTodayStr())
+      : '';
     const data = {
       email: document.getElementById('f-acc-email').value.trim(),
       tier: document.getElementById('f-acc-tier')?.value === 'plus' ? 'plus' : 'pro',
       planId: document.getElementById('f-acc-plan').value,
-      status: document.getElementById('f-acc-status')?.value || 'active',
+      status: statusVal,
+      limitAt: limitAtVal,
       note: document.getElementById('f-acc-note').value.trim(),
     };
 
@@ -417,8 +473,31 @@ const Accounts = {
     const confirmed = await Utils.confirm(msg);
     if (!confirmed) return;
 
-    DataManager.updateAccount(id, { status: nextStatus });
-    Utils.showToast(isLost ? `Đã khôi phục Pro cho Acc #${acc.accNumber}` : `Đã đánh dấu Acc #${acc.accNumber} mất gói Pro`, isLost ? 'success' : 'warning');
+    DataManager.updateAccount(id, { status: nextStatus, limitAt: '' });
+    Utils.showToast(isLost ? `Đã khôi phục gói cho Acc #${acc.accNumber}` : `Đã đánh dấu Acc #${acc.accNumber} mất gói`, isLost ? 'success' : 'warning');
+    this._renderContent();
+    App.updateBadges();
+  },
+
+  async toggleLimitStatus(id) {
+    const acc = DataManager.getAccounts().find(a => a._id === id);
+    if (!acc) return;
+    const isLimited = acc.status === 'limit_family';
+    const msg = isLimited
+      ? `Mở lại lời mời Family cho Acc #${acc.accNumber} (${acc.email}) ngay bây giờ?`
+      : `Đánh dấu Acc #${acc.accNumber} (${acc.email}) bị LIMIT FAMILY?\nAcc sẽ bị ẩn khỏi danh sách gán đơn mới và tự động mở lại sau 30 ngày.`;
+
+    const confirmed = await Utils.confirm(msg);
+    if (!confirmed) return;
+
+    if (isLimited) {
+      DataManager.updateAccount(id, { status: 'active', limitAt: '' });
+      Utils.showToast(`Đã mở lại mời Family cho Acc #${acc.accNumber}`, 'success');
+    } else {
+      const todayStr = Utils.getTodayStr();
+      DataManager.updateAccount(id, { status: 'limit_family', limitAt: todayStr });
+      Utils.showToast(`Đã đánh dấu Acc #${acc.accNumber} Limit Family (tự mở lại sau 30 ngày)`, 'warning');
+    }
     this._renderContent();
     App.updateBadges();
   },
@@ -435,7 +514,7 @@ const Accounts = {
     }
 
     const targets = accounts.filter(a => {
-      if (a._id === sourceId || a.status === 'lost_pro') return false;
+      if (a._id === sourceId || a.status === 'lost_pro' || a.status === 'limit_family') return false;
       const free = 5 - DataManager.getAccountSlotCount(a._id);
       return free >= members.length;
     }).sort((a, b) => {

@@ -90,7 +90,7 @@ const Dashboard = {
             <div>
               <div class="stat-label">Slot & TK Quản lý</div>
               <div class="stat-value">${stats.usedSlots}/${stats.totalSlots}</div>
-              <div class="stat-change ${stats.freeSlots > 0 ? 'positive' : 'negative'}">${stats.freeSlots > 0 ? '🟢' : '🔴'} ${stats.freeSlots} trống (${stats.freeSlotsPro || 0} Pro • ${stats.freeSlotsPlus || 0} Plus)${stats.lostProAccounts > 0 ? ` • ⚠️ ${stats.lostProAccounts} mất gói` : ''}</div>
+              <div class="stat-change ${stats.freeSlots > 0 ? 'positive' : 'negative'}">${stats.freeSlots > 0 ? '🟢' : '🔴'} ${stats.freeSlots} trống (${stats.freeSlotsPro || 0} Pro • ${stats.freeSlotsPlus || 0} Plus)${stats.limitFamilyAccounts > 0 ? ` • 🚫 ${stats.limitFamilyAccounts} TK limit` : ''}${stats.lostProAccounts > 0 ? ` • ⚠️ ${stats.lostProAccounts} mất gói` : ''}</div>
             </div>
             <div class="stat-icon orange">👤</div>
           </div>
