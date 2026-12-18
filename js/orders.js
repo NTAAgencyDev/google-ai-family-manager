@@ -28,7 +28,10 @@ const Orders = {
       <!-- Toolbar -->
       <div class="toolbar">
         <div class="toolbar-left">
-          <input type="text" class="form-control search-input" placeholder="🔍 Tìm theo mã ĐH, email..." id="order-search" value="${this.filters.search}">
+          <div class="order-search-wrap">
+            <input type="text" class="form-control search-input" placeholder="🔍 Tìm mã ĐH, email (nhiều mục cách nhau dấu phẩy/cách)..." id="order-search" value="${Utils.escapeHtml(this.filters.search)}">
+            <button type="button" class="btn btn-secondary btn-multi-search" onclick="Orders.toggleMultiSearch()" title="Dán danh sách nhiều Email / Mã ĐH để tìm cùng lúc">📋 Tìm nhiều</button>
+          </div>
           <select class="form-control" id="filter-tier" style="min-width:125px">
             <option value="">Tất cả loại</option>
             <option value="pro" ${this.filters.tier === 'pro' ? 'selected' : ''}>💎 AI Pro</option>
@@ -60,6 +63,25 @@ const Orders = {
           <button class="btn btn-primary" onclick="Orders.openModal()">➕ Thêm đơn hàng</button>
         </div>
       </div>
+
+      <!-- Multi-Search Panel -->
+      <div id="multi-search-panel" class="card glass-panel" style="display:none; margin-bottom: 12px; padding: 14px 16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:13px;">📋 Tìm kiếm nhiều đơn hàng cùng lúc (Email hoặc Mã ĐH, mỗi dòng hoặc dấu phẩy 1 mục)</strong>
+          <button type="button" class="btn-icon" onclick="Orders.toggleMultiSearch(false)" title="Đóng">✕</button>
+        </div>
+        <textarea id="multi-search-textarea" class="form-control" rows="4" placeholder="VD:&#10;khach1@gmail.com&#10;khach2@gmail.com&#10;SV-260922-N4JZ1U"></textarea>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px; flex-wrap:wrap;">
+          <span id="multi-search-preview" class="text-muted" style="font-size:12px;">Nhập hoặc dán danh sách để tìm nhiều đơn cùng lúc</span>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-secondary" style="padding:6px 12px;font-size:12.5px;" onclick="Orders.clearSearch()">✕ Xoá tìm kiếm</button>
+            <button type="button" class="btn btn-primary" style="padding:6px 14px;font-size:12.5px;" onclick="Orders.applyMultiSearch()">🔍 Tìm tất cả</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Search Active Indicator -->
+      <div id="multi-search-indicator" style="display:none; margin-bottom: 10px; align-items: center; gap: 8px; flex-wrap: wrap;"></div>
 
       <!-- Bulk Actions Bar -->
       <div id="bulk-actions-bar" class="card" style="display:none; margin-bottom: 12px; animation-delay: 0.05s;">
@@ -107,23 +129,34 @@ const Orders = {
     this._renderTable();
   },
 
+  _parseSearchTerms(raw) {
+    if (!raw) return [];
+    const seen = new Set();
+    return String(raw)
+      .split(/[\s,;|]+/)
+      .map(s => s.trim().toLowerCase())
+      .filter(s => {
+        if (!s || seen.has(s)) return false;
+        seen.add(s);
+        return true;
+      });
+  },
+
   _getFilteredOrders() {
     let orders = DataManager.getOrders();
+    const products = DataManager.getProducts();
 
-    if (this.filters.search) {
-      const q = this.filters.search.toLowerCase();
-      orders = orders.filter(o =>
-        (o.madon || '').toLowerCase().includes(q) ||
-        (o.email || '').toLowerCase().includes(q)
-      );
+    const terms = this._parseSearchTerms(this.filters.search);
+    if (terms.length > 0) {
+      orders = orders.filter(o => {
+        const madon = (o.madon || '').toLowerCase();
+        const email = (o.email || '').toLowerCase();
+        const note = (o.note || '').toLowerCase();
+        return terms.some(t => madon.includes(t) || email.includes(t) || note.includes(t));
+      });
     }
     if (this.filters.tier) {
-      const products = DataManager.getProducts();
-      orders = orders.filter(o => {
-        const matched = Utils.findProductByLabel(products, o.product);
-        const tier = (matched && matched.tier === 'plus') || /plus/i.test(o.product || '') ? 'plus' : 'pro';
-        return tier === this.filters.tier;
-      });
+      orders = orders.filter(o => Utils.getOrderTier(o, products) === this.filters.tier);
     }
     if (this.filters.product) {
       const products = DataManager.getProducts();
@@ -245,8 +278,9 @@ const Orders = {
       }).join('');
     }
 
-    // Update bulk bar
+    // Update bulk bar & multi-search indicator
     this._updateBulkBar();
+    this._updateMultiSearchIndicator(orders.length);
 
     // Pagination
     this._renderPagination(orders.length, totalPages);
@@ -292,6 +326,18 @@ const Orders = {
     const filterAccount = document.getElementById('filter-account');
 
     if (searchInput) {
+      searchInput.addEventListener('paste', (e) => {
+        const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+        if (/[\r\n]/.test(pasted)) {
+          e.preventDefault();
+          const normalized = this._parseSearchTerms(pasted).join(', ');
+          searchInput.value = normalized;
+          this.filters.search = normalized;
+          this.currentPage = 1;
+          this._renderTable();
+        }
+      });
+
       searchInput.addEventListener('input', Utils.debounce((e) => {
         this.filters.search = e.target.value;
         this.currentPage = 1;
@@ -303,6 +349,17 @@ const Orders = {
         this.filters.sort = e.target.value;
         this.currentPage = 1;
         this._renderTable();
+      });
+    }
+
+    const multiArea = document.getElementById('multi-search-textarea');
+    if (multiArea) {
+      multiArea.addEventListener('input', () => {
+        const count = this._parseSearchTerms(multiArea.value).length;
+        const preview = document.getElementById('multi-search-preview');
+        if (preview) {
+          preview.textContent = count > 0 ? `Đã nhận ${count} từ khoá tìm kiếm` : 'Nhập hoặc dán danh sách để tìm nhiều đơn cùng lúc';
+        }
       });
     }
 
@@ -319,6 +376,69 @@ const Orders = {
         });
       }
     });
+  },
+
+  toggleMultiSearch(forceState = null) {
+    const panel = document.getElementById('multi-search-panel');
+    const area = document.getElementById('multi-search-textarea');
+    if (!panel) return;
+    const isHidden = panel.style.display === 'none' || !panel.style.display;
+    const show = forceState !== null ? forceState : isHidden;
+    panel.style.display = show ? 'block' : 'none';
+    if (show && area) {
+      const terms = this._parseSearchTerms(this.filters.search);
+      if (terms.length > 0 && !area.value.trim()) {
+        area.value = terms.join('\n');
+      }
+      const preview = document.getElementById('multi-search-preview');
+      if (preview) {
+        const count = this._parseSearchTerms(area.value).length;
+        preview.textContent = count > 0 ? `Đã nhận ${count} từ khoá tìm kiếm` : 'Nhập hoặc dán danh sách để tìm nhiều đơn cùng lúc';
+      }
+      setTimeout(() => area.focus(), 30);
+    }
+  },
+
+  applyMultiSearch() {
+    const area = document.getElementById('multi-search-textarea');
+    const searchInput = document.getElementById('order-search');
+    const terms = this._parseSearchTerms(area ? area.value : '');
+    const joined = terms.join(', ');
+    this.filters.search = joined;
+    if (searchInput) searchInput.value = joined;
+    this.currentPage = 1;
+    this._renderTable();
+    this.toggleMultiSearch(false);
+  },
+
+  clearSearch() {
+    const searchInput = document.getElementById('order-search');
+    const area = document.getElementById('multi-search-textarea');
+    this.filters.search = '';
+    if (searchInput) searchInput.value = '';
+    if (area) area.value = '';
+    this.currentPage = 1;
+    this._renderTable();
+    const preview = document.getElementById('multi-search-preview');
+    if (preview) preview.textContent = 'Nhập hoặc dán danh sách để tìm nhiều đơn cùng lúc';
+  },
+
+  _updateMultiSearchIndicator(matchedCount) {
+    const el = document.getElementById('multi-search-indicator');
+    if (!el) return;
+    const terms = this._parseSearchTerms(this.filters.search);
+    if (terms.length <= 1) {
+      el.style.display = 'none';
+      el.innerHTML = '';
+      return;
+    }
+    el.style.display = 'flex';
+    el.innerHTML = `
+      <span class="badge badge-info" style="font-size:12px;padding:4px 10px;">
+        🔍 Đang tìm <strong>${terms.length}</strong> từ khoá • <strong>${matchedCount}</strong> đơn khớp
+      </span>
+      <button type="button" class="btn btn-secondary" style="padding:3px 10px;font-size:12px;" onclick="Orders.clearSearch()">✕ Xoá tìm kiếm</button>
+    `;
   },
 
   // --- Modal ---

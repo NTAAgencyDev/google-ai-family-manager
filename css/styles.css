@@ -2662,3 +2662,15 @@ tr.product-row.drag-over-bottom td {
     margin-right: auto;
   }
 }
+
+.order-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-multi-search {
+  white-space: nowrap;
+  padding: 8px 12px;
+  font-size: 13px;
+}
