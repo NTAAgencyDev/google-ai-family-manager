@@ -298,7 +298,7 @@ const Orders = {
       tbody.innerHTML = pageOrders.map(o => {
         const product = Utils.findProductByLabel(products, o.product);
         const productLabel = product ? Utils.getProductLabel(product) : o.product;
-        const orderTier = (product && product.tier === 'plus') || /plus/i.test(o.product || '') ? 'plus' : 'pro';
+        const orderTier = Utils.getOrderTier(o, products);
         const acc = accounts.find(a => a._id === o.accId);
         const accDisplay = acc ? `#${acc.accNumber}` : (o.accNumber || '—');
         const isChecked = this.selectedIds.has(o._id);
